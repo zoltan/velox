@@ -25,6 +25,7 @@
 #include "velox/exec/AggregateFunctionRegistry.h"
 #include "velox/expression/SignatureBinder.h"
 
+#include <cudf/column/column_factories.hpp>
 #include <cudf/copying.hpp>
 #include <cudf/scalar/scalar.hpp>
 #include <cudf/scalar/scalar_factories.hpp>
@@ -209,12 +210,13 @@ std::unique_ptr<cudf::column> maskToValidityColumn(
   // result count the mask-true rows. The data buffer is never read by
   // COUNT_VALID, so it is left uninitialized.
   auto [validity, nullCount] = cudf::bools_to_mask(mask, stream, mr);
-  return std::make_unique<cudf::column>(
+  return cudf::make_numeric_column(
       cudf::data_type{cudf::type_id::BOOL8},
       mask.size(),
-      rmm::device_buffer{static_cast<std::size_t>(mask.size()), stream, mr},
       std::move(*validity),
-      nullCount);
+      nullCount,
+      stream,
+      mr);
 }
 
 std::vector<ResolvedAggregateInfo> resolveAggregateInfos(

@@ -18,6 +18,7 @@
 
 #include "velox/experimental/cudf/connectors/hive/CudfHiveConfig.h"
 #include "velox/experimental/cudf/connectors/hive/CudfHiveConnectorSplit.h"
+#include "velox/experimental/cudf/connectors/hive/CudfScanAggregation.h"
 #include "velox/experimental/cudf/connectors/hive/CudfSplitReader.h"
 #include "velox/experimental/cudf/exec/NvtxHelper.h"
 #include "velox/experimental/cudf/expression/ExpressionEvaluator.h"
@@ -86,6 +87,13 @@ class CudfHiveDataSource : public DataSource, public NvtxHelper {
       const ConnectorQueryCtx* connectorQueryCtx,
       const std::shared_ptr<CudfHiveConfig>& CudfHiveConfig);
 
+  // Installed once before split preparation. Runtime state is created lazily
+  // only by the consuming data source, never by a background preloader.
+  void setAggregation(std::shared_ptr<const CudfAggregateTableHandle> handle) {
+    VELOX_CHECK_NULL(split_);
+    aggregateHandle_ = std::move(handle);
+  }
+
   void addSplit(std::shared_ptr<ConnectorSplit> split) override;
 
   void setFromDataSource(std::unique_ptr<DataSource> source) override;
@@ -107,7 +115,7 @@ class CudfHiveDataSource : public DataSource, public NvtxHelper {
   }
 
   const common::SubfieldFilters* getFilters() const override {
-    return &subfieldFilters_;
+    return aggregateHandle_ ? nullptr : &subfieldFilters_;
   }
 
   uint64_t getCompletedBytes() override {
@@ -185,6 +193,16 @@ class CudfHiveDataSource : public DataSource, public NvtxHelper {
   bool hasTimestampSubfieldFilter_{false};
 
  private:
+  RowVectorPtr finishAggregateSplit();
+  RowVectorPtr aggregationProgress();
+  void resetAggregateSplit();
+  void addAggregateStat(const std::string& name, RuntimeCounter value);
+  std::shared_ptr<const CudfAggregateTableHandle> aggregateHandle_;
+  std::unique_ptr<CudfScanAggregation> aggregate_;
+  std::unordered_map<std::string, RuntimeMetric> aggregateStats_;
+  enum class AggregateSplitState { kIdle, kReading, kAwaitingEOF, kDone };
+  AggregateSplitState aggregateSplitState_{AggregateSplitState::kIdle};
+
   // A partition key the data source resolves from the split.
   struct PartitionKey {
     TypePtr type;

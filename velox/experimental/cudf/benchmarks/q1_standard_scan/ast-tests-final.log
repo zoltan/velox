@@ -1,0 +1,58 @@
+[==========] Running 21 tests from 2 test suites.
+[----------] Global test environment set-up.
+[----------] 8 tests from AstSumTest
+[ RUN      ] AstSumTest.scaledExpressionAndExchange
+[       OK ] AstSumTest.scaledExpressionAndExchange (364 ms)
+[ RUN      ] AstSumTest.absentGroupsAndEmptyInput
+[       OK ] AstSumTest.absentGroupsAndEmptyInput (11 ms)
+[ RUN      ] AstSumTest.expressionBindingsAreNotHardcoded
+[       OK ] AstSumTest.expressionBindingsAreNotHardcoded (16 ms)
+[ RUN      ] AstSumTest.reductionDoesNotAllocateProductColumn
+AST_SUM_ALLOCATION_CHECK rows=1048576 product_column_bytes=8388608 reduction_peak_bytes=127912 partial_rows=6
+[       OK ] AstSumTest.reductionDoesNotAllocateProductColumn (138 ms)
+[ RUN      ] AstSumTest.completeQ1WithProjectionChain
+[       OK ] AstSumTest.completeQ1WithProjectionChain (80 ms)
+[ RUN      ] AstSumTest.completeQ1MillionRows
+[       OK ] AstSumTest.completeQ1MillionRows (173 ms)
+[ RUN      ] AstSumTest.boundedGpuPartials
+[       OK ] AstSumTest.boundedGpuPartials (344 ms)
+[ RUN      ] AstSumTest.rejectsUnexpectedKeysAndNulls
+E20261212 14:37:35.612881 46773 Exceptions.h:87] Line: /velox/velox/exec/Driver.cpp:80, Function:failOperatorCall, Expression:  Operator::addInput failed for [operator: CudfAstSumPartial, plan node ID: 2]: Reduction UDF evaluation failed at row 0 with error `Unknown Error` (512), Source: RUNTIME, ErrorCode: INVALID_STATE
+E20261212 14:37:35.617259 46775 Exceptions.h:55] Line: /velox/velox/experimental/cudf/connectors/hive/CudfScanAggregation.cpp:333, Function:consume, Expression: !col.has_nulls() AST SUM prototype requires non-null inputs, Source: RUNTIME, ErrorCode: INVALID_STATE
+[       OK ] AstSumTest.rejectsUnexpectedKeysAndNulls (11 ms)
+[----------] 8 tests from AstSumTest (1141 ms total)
+
+[----------] 13 tests from AstScanTest
+[ RUN      ] AstScanTest.fusedEncodedPages
+[       OK ] AstScanTest.fusedEncodedPages (220 ms)
+[ RUN      ] AstScanTest.fusedEncodedEmptyAndFallback
+[       OK ] AstScanTest.fusedEncodedEmptyAndFallback (113 ms)
+[ RUN      ] AstScanTest.dictionaryAndRemainingFilter
+[       OK ] AstScanTest.dictionaryAndRemainingFilter (41 ms)
+[ RUN      ] AstScanTest.stringsAndDynamicExpression
+[       OK ] AstScanTest.stringsAndDynamicExpression (46 ms)
+[ RUN      ] AstScanTest.noRows
+[       OK ] AstScanTest.noRows (18 ms)
+[ RUN      ] AstScanTest.unsupportedPlansKeepOrdinaryOperators
+[       OK ] AstScanTest.unsupportedPlansKeepOrdinaryOperators (83 ms)
+[ RUN      ] AstScanTest.predicateInsideReduction
+[       OK ] AstScanTest.predicateInsideReduction (67 ms)
+[ RUN      ] AstScanTest.deferredPredicateRejectsAllRowsAndRetainsPruning
+[       OK ] AstScanTest.deferredPredicateRejectsAllRowsAndRetainsPruning (36 ms)
+[ RUN      ] AstScanTest.remainingExpressionPreventsPredicateDeferral
+[       OK ] AstScanTest.remainingExpressionPreventsPredicateDeferral (63 ms)
+[ RUN      ] AstScanTest.standardScanContractAndSplitLifecycle
+E20261212 14:37:36.340158 46641 Exceptions.h:55] Line: /velox/velox/experimental/cudf/connectors/hive/CudfHiveDataSource.cpp:1107, Function:resetAggregateSplit, Expression: aggregateSplitState_ == AggregateSplitState::kIdle || aggregateSplitState_ == AggregateSplitState::kDone Previous aggregate split has not been drained, Source: RUNTIME, ErrorCode: INVALID_STATE
+E20261212 14:37:36.344769 46641 Exceptions.h:55] Line: /velox/velox/experimental/cudf/connectors/hive/CudfHiveDataSource.cpp:1107, Function:resetAggregateSplit, Expression: aggregateSplitState_ == AggregateSplitState::kIdle || aggregateSplitState_ == AggregateSplitState::kDone Previous aggregate split has not been drained, Source: RUNTIME, ErrorCode: INVALID_STATE
+[       OK ] AstScanTest.standardScanContractAndSplitLifecycle (21 ms)
+[ RUN      ] AstScanTest.standardScanMixedFallbackAndEmptySplits
+[       OK ] AstScanTest.standardScanMixedFallbackAndEmptySplits (49 ms)
+[ RUN      ] AstScanTest.unusedComputedProjectionKeepsErrorBehavior
+[       OK ] AstScanTest.unusedComputedProjectionKeepsErrorBehavior (13 ms)
+[ RUN      ] AstScanTest.readerPredicateCountsRejectedInputRows
+[       OK ] AstScanTest.readerPredicateCountsRejectedInputRows (67 ms)
+[----------] 13 tests from AstScanTest (842 ms total)
+
+[----------] Global test environment tear-down
+[==========] 21 tests from 2 test suites ran. (2026 ms total)
+[  PASSED  ] 21 tests.

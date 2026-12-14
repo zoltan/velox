@@ -1,0 +1,186 @@
+{
+  "original": {
+    "directory": "/mnt/nvme/tpch/sf1000_new/lineitem",
+    "files": 60,
+    "file_bytes": 200122070727,
+    "rows": 5999989709,
+    "row_groups": 5640,
+    "selected_encoded_bytes": 56633240190,
+    "selected_uncompressed_parquet_bytes": 70073990937,
+    "columns": {
+      "l_quantity": {
+        "encoded_bytes": 4523446154,
+        "uncompressed_bytes": 4523446154,
+        "encodings": [
+          "PLAIN",
+          "RLE",
+          "RLE_DICTIONARY"
+        ],
+        "compression": [
+          "UNCOMPRESSED"
+        ]
+      },
+      "l_extendedprice": {
+        "encoded_bytes": 34572417848,
+        "uncompressed_bytes": 48008716100,
+        "encodings": [
+          "PLAIN",
+          "RLE"
+        ],
+        "compression": [
+          "SNAPPY"
+        ]
+      },
+      "l_discount": {
+        "encoded_bytes": 3021673655,
+        "uncompressed_bytes": 3021673655,
+        "encodings": [
+          "PLAIN",
+          "RLE",
+          "RLE_DICTIONARY"
+        ],
+        "compression": [
+          "UNCOMPRESSED"
+        ]
+      },
+      "l_tax": {
+        "encoded_bytes": 3021583201,
+        "uncompressed_bytes": 3021583201,
+        "encodings": [
+          "PLAIN",
+          "RLE",
+          "RLE_DICTIONARY"
+        ],
+        "compression": [
+          "UNCOMPRESSED"
+        ]
+      },
+      "l_returnflag": {
+        "encoded_bytes": 1472526288,
+        "uncompressed_bytes": 1472515014,
+        "encodings": [
+          "PLAIN",
+          "RLE",
+          "RLE_DICTIONARY"
+        ],
+        "compression": [
+          "SNAPPY"
+        ]
+      },
+      "l_linestatus": {
+        "encoded_bytes": 943393652,
+        "uncompressed_bytes": 947857421,
+        "encodings": [
+          "PLAIN",
+          "RLE",
+          "RLE_DICTIONARY"
+        ],
+        "compression": [
+          "SNAPPY"
+        ]
+      },
+      "l_shipdate": {
+        "encoded_bytes": 9078199392,
+        "uncompressed_bytes": 9078199392,
+        "encodings": [
+          "PLAIN",
+          "RLE",
+          "RLE_DICTIONARY"
+        ],
+        "compression": [
+          "UNCOMPRESSED"
+        ]
+      }
+    }
+  },
+  "delta": {
+    "directory": "/mnt/nvme/parquet-speedup-build-20261208/streaming-delta-sf1000",
+    "files": 60,
+    "file_bytes": 43087760786,
+    "rows": 5999989709,
+    "row_groups": 5640,
+    "selected_encoded_bytes": 43084134146,
+    "selected_uncompressed_parquet_bytes": 43084134146,
+    "columns": {
+      "l_quantity": {
+        "encoded_bytes": 5489884386,
+        "uncompressed_bytes": 5489884386,
+        "encodings": [
+          "DELTA_BINARY_PACKED",
+          "RLE"
+        ],
+        "compression": [
+          "UNCOMPRESSED"
+        ]
+      },
+      "l_extendedprice": {
+        "encoded_bytes": 18427117700,
+        "uncompressed_bytes": 18427117700,
+        "encodings": [
+          "DELTA_BINARY_PACKED",
+          "RLE"
+        ],
+        "compression": [
+          "UNCOMPRESSED"
+        ]
+      },
+      "l_discount": {
+        "encoded_bytes": 3968783308,
+        "uncompressed_bytes": 3968783308,
+        "encodings": [
+          "DELTA_BINARY_PACKED",
+          "RLE"
+        ],
+        "compression": [
+          "UNCOMPRESSED"
+        ]
+      },
+      "l_tax": {
+        "encoded_bytes": 3447003906,
+        "uncompressed_bytes": 3447003906,
+        "encodings": [
+          "DELTA_BINARY_PACKED",
+          "RLE"
+        ],
+        "compression": [
+          "UNCOMPRESSED"
+        ]
+      },
+      "l_returnflag": {
+        "encoded_bytes": 1467795997,
+        "uncompressed_bytes": 1467795997,
+        "encodings": [
+          "PLAIN",
+          "RLE",
+          "RLE_DICTIONARY"
+        ],
+        "compression": [
+          "UNCOMPRESSED"
+        ]
+      },
+      "l_linestatus": {
+        "encoded_bytes": 943253397,
+        "uncompressed_bytes": 943253397,
+        "encodings": [
+          "PLAIN",
+          "RLE",
+          "RLE_DICTIONARY"
+        ],
+        "compression": [
+          "UNCOMPRESSED"
+        ]
+      },
+      "l_shipdate": {
+        "encoded_bytes": 9340295452,
+        "uncompressed_bytes": 9340295452,
+        "encodings": [
+          "DELTA_BINARY_PACKED",
+          "RLE"
+        ],
+        "compression": [
+          "UNCOMPRESSED"
+        ]
+      }
+    }
+  }
+}

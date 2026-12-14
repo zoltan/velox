@@ -16,6 +16,11 @@
 
 add_executable(velox_cudf_tpch_benchmark CudfTpchBenchmark.cpp)
 
+if(VELOX_CUDF_BUILD_AST_SUM_PROTOTYPE)
+  target_link_libraries(velox_cudf_tpch_benchmark velox_cudf_ast_sum_prototype)
+  target_compile_definitions(velox_cudf_tpch_benchmark PRIVATE VELOX_CUDF_AST_SUM_PROTOTYPE)
+endif()
+
 target_link_libraries(
   velox_cudf_tpch_benchmark
   velox_cudf_exec

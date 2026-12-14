@@ -1,0 +1,23 @@
+========= COMPUTE-SANITIZER
+Note: Google Test filter = AstScanTest.fusedEncoded*:AstScanTest.standardScan*:AstScanTest.readerPredicate*
+[==========] Running 5 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 5 tests from AstScanTest
+[ RUN      ] AstScanTest.fusedEncodedPages
+[       OK ] AstScanTest.fusedEncodedPages (2674 ms)
+[ RUN      ] AstScanTest.fusedEncodedEmptyAndFallback
+[       OK ] AstScanTest.fusedEncodedEmptyAndFallback (5442 ms)
+[ RUN      ] AstScanTest.standardScanContractAndSplitLifecycle
+E20261212 14:38:10.030146    13 Exceptions.h:55] Line: /velox/velox/experimental/cudf/connectors/hive/CudfHiveDataSource.cpp:1107, Function:resetAggregateSplit, Expression: aggregateSplitState_ == AggregateSplitState::kIdle || aggregateSplitState_ == AggregateSplitState::kDone Previous aggregate split has not been drained, Source: RUNTIME, ErrorCode: INVALID_STATE
+E20261212 14:38:10.511834    13 Exceptions.h:55] Line: /velox/velox/experimental/cudf/connectors/hive/CudfHiveDataSource.cpp:1107, Function:resetAggregateSplit, Expression: aggregateSplitState_ == AggregateSplitState::kIdle || aggregateSplitState_ == AggregateSplitState::kDone Previous aggregate split has not been drained, Source: RUNTIME, ErrorCode: INVALID_STATE
+[       OK ] AstScanTest.standardScanContractAndSplitLifecycle (1391 ms)
+[ RUN      ] AstScanTest.standardScanMixedFallbackAndEmptySplits
+[       OK ] AstScanTest.standardScanMixedFallbackAndEmptySplits (4436 ms)
+[ RUN      ] AstScanTest.readerPredicateCountsRejectedInputRows
+[       OK ] AstScanTest.readerPredicateCountsRejectedInputRows (9418 ms)
+[----------] 5 tests from AstScanTest (23363 ms total)
+
+[----------] Global test environment tear-down
+[==========] 5 tests from 1 test suite ran. (23390 ms total)
+[  PASSED  ] 5 tests.
+========= ERROR SUMMARY: 0 errors

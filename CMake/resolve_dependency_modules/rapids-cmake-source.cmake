@@ -14,12 +14,12 @@
 
 include_guard(GLOBAL)
 
-# rapids_cmake commit 8cf47a7 from 2026-11-14 (release/26.12 branch)
-set(VELOX_rapids_cmake_VERSION 26.12)
-set(VELOX_rapids_cmake_COMMIT 8cf47a7b600985f876f428ac3c335ffd2fdeeb1d)
+# RAPIDS-CMake 27.02 provides rapids_cmake_target_sources required by cuDF.
+set(VELOX_rapids_cmake_VERSION 27.02)
+set(VELOX_rapids_cmake_COMMIT 976e0a0d68ea3de59878636f4e9e8bcbd90f2cc0)
 set(
   VELOX_rapids_cmake_BUILD_SHA256_CHECKSUM
-  db0a0ff32e9bbca7d28edae4bd921a082d1b24a2c2465a36d252b3c0ff62473b
+  fae345ce27b598c609dd82b80791feee5053c42da6c051e1e11e5b0a2e40ad0b
 )
 set(
   VELOX_rapids_cmake_SOURCE_URL

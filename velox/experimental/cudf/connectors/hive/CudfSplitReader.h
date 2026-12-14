@@ -15,7 +15,7 @@
  */
 
 #pragma once
-
+#include "velox/experimental/cudf/connectors/hive/CudfEncodedConsumer.h"
 #include "velox/experimental/cudf/connectors/hive/CudfHiveConfig.h"
 #include "velox/experimental/cudf/connectors/hive/CudfHiveConnectorSplit.h"
 #include "velox/experimental/cudf/connectors/hive/CudfSplitReaderByteFetch.h"
@@ -117,11 +117,25 @@ class CudfSplitReader : public NvtxHelper {
   struct TableChunk {
     std::unique_ptr<cudf::table> table;
     vector_size_t numRows{0};
+    RowTypePtr partialStateType;
+    // Rows consumed before reader predicates or table-format deletes.
+    uint64_t rawRows{0};
   };
 
   /// Read the next raw cudf table chunk. Returns nullopt when done.
   virtual std::optional<TableChunk> next(uint64_t size);
+  void setConsumerOwnsFilter(bool value) {
+    consumerOwnsFilter_ = value;
+  }
+  void setEncodedConsumer(std::shared_ptr<const CudfEncodedConsumer> value) {
+    encodedConsumer_ = std::move(value);
+  }
 
+ private:
+  bool consumerOwnsFilter_{false};
+  std::shared_ptr<const CudfEncodedConsumer> encodedConsumer_;
+
+ public:
   /// Rebinds the query context of a reader prepared in the background to the
   /// context owned by the driver that reads it. Must be called before reading
   /// from a reader that outlives the context it was prepared with.
@@ -289,6 +303,7 @@ class CudfSplitReader : public NvtxHelper {
   // cuDF split reader stuff.
   std::shared_ptr<cudf::io::datasource> dataSource_;
   cudf::io::parquet_reader_options readerOptions_;
+  cudf::io::parquet_reader_options materializationOptions_;
   CudfParquetReaderPtr splitReader_;
 
   // Row group passes and byte fetch states.
@@ -299,6 +314,9 @@ class CudfSplitReader : public NvtxHelper {
   // created.
   std::size_t chunkReadLimit_{0};
   std::size_t passReadLimit_{0};
+
+  // Opt-in benchmark path: non-chunked reads of bounded row-group batches.
+  std::size_t rowGroupBatchSize_{0};
 
   dwio::common::ReaderOptions baseReaderOpts_;
   const cudf::ast::expression* subfieldFilterAst_;

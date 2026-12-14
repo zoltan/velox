@@ -126,7 +126,10 @@ RowVectorPtr CudfMarkDistinct::doGetOutput() {
         stream,
         cudf::memory_resources{tempMr, tempMr});
     seenFilter_ = std::make_unique<cudf::filtered_join>(
-        seenKeys_->view(), cudf::null_equality::EQUAL, stream, tempMr);
+        seenKeys_->view(),
+        cudf::null_equality::EQUAL,
+        stream,
+        cudf::memory_resources{tempMr, tempMr});
     seenStateStream_ = stream;
 
   } else {
@@ -222,7 +225,10 @@ RowVectorPtr CudfMarkDistinct::doGetOutput() {
 
     if (updatedSeenKeys) {
       auto updatedSeenFilter = std::make_unique<cudf::filtered_join>(
-          updatedSeenKeys->view(), cudf::null_equality::EQUAL, stream, tempMr);
+          updatedSeenKeys->view(),
+          cudf::null_equality::EQUAL,
+          stream,
+          cudf::memory_resources{tempMr, tempMr});
       seenFilter_ = std::move(updatedSeenFilter);
       seenKeys_ = std::move(updatedSeenKeys);
       seenStateStream_ = stream;

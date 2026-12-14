@@ -114,7 +114,9 @@ void TpchBenchmark::runMain(
                stats.numFinishedSplits)
         << std::endl;
     out << printPlanWithStats(
-               *queryPlan.plan, stats, FLAGS_include_custom_stats)
+               *task->planFragment().planNode,
+               stats,
+               FLAGS_include_custom_stats)
         << std::endl;
   }
 }

@@ -1,0 +1,711 @@
+{
+  "input": "delta",
+  "correct": true,
+  "max_relative_error": 6.876496594365733e-11,
+  "repeats": 7,
+  "warmup_repeats": 1,
+  "measured_repeats": 6,
+  "seconds": [
+    3.300492925,
+    3.293054061,
+    3.390849841,
+    3.372158581,
+    3.364088498,
+    3.371002161
+  ],
+  "median_seconds": 3.3675453295,
+  "selected_encoded_bytes": 43084134146,
+  "median_encoded_GBps": 12.793941975387721,
+  "rows": 5999989709,
+  "result_rows": 4,
+  "query_results": [
+    {
+      "l_returnflag": "A",
+      "l_linestatus": "F",
+      "sum_qty": 37757113842,
+      "sum_base_price": 56616527268757.125,
+      "sum_disc_price": 53785665800278.97,
+      "sum_charge": 55937071471055.02,
+      "avg_qty": 25.499822495917584,
+      "avg_price": 38236.80490330907,
+      "avg_disc": 0.05000127879633753,
+      "count_order": 1480681438
+    },
+    {
+      "l_returnflag": "N",
+      "l_linestatus": "F",
+      "sum_qty": 985802167,
+      "sum_base_price": 1478169401727.6199,
+      "sum_disc_price": 1404256464466.5469,
+      "sum_charge": 1460443979681.0693,
+      "avg_qty": 25.501163950446003,
+      "avg_price": 38237.93609087158,
+      "avg_disc": 0.05000779623036819,
+      "count_order": 38657144
+    },
+    {
+      "l_returnflag": "N",
+      "l_linestatus": "O",
+      "sum_qty": 74347064143,
+      "sum_base_price": 111483624189730.7,
+      "sum_disc_price": 105909477456030.45,
+      "sum_charge": 110145903709854.84,
+      "avg_qty": 25.500019275311672,
+      "avg_price": 38237.348017559845,
+      "avg_disc": 0.04999956162586914,
+      "count_order": 2915568939
+    },
+    {
+      "l_returnflag": "R",
+      "l_linestatus": "F",
+      "sum_qty": 37757365731,
+      "sum_base_price": 56617015277627.17,
+      "sum_disc_price": 53786163003732.86,
+      "sum_charge": 55937599335813.16,
+      "avg_qty": 25.500100042872333,
+      "avg_price": 38237.29557814379,
+      "avg_disc": 0.04999960114817886,
+      "count_order": 1480675200
+    }
+  ],
+  "last_run": {
+    "operators": [
+      {
+        "runtime": {
+          "runningIsBlockedWallNanos": {
+            "unit": 1,
+            "max": 61142,
+            "min": 61142,
+            "count": 1,
+            "sum": 61142
+          },
+          "runningFinishWallNanos": {
+            "unit": 1,
+            "max": 442,
+            "min": 442,
+            "count": 1,
+            "sum": 442
+          },
+          "runningAddInputWallNanos": {
+            "unit": 1,
+            "max": 0,
+            "min": 0,
+            "count": 1,
+            "sum": 0
+          },
+          "driverCpuTimeNanos": {
+            "unit": 1,
+            "max": 192447,
+            "min": 192447,
+            "count": 1,
+            "sum": 192447
+          },
+          "queuedWallNanos": {
+            "unit": 1,
+            "max": 325000,
+            "min": 325000,
+            "count": 1,
+            "sum": 325000
+          },
+          "blockedWaitForProducerTimes": {
+            "unit": 0,
+            "max": 24,
+            "min": 24,
+            "count": 1,
+            "sum": 24
+          },
+          "runningGetOutputWallNanos": {
+            "unit": 1,
+            "max": 170958,
+            "min": 170958,
+            "count": 1,
+            "sum": 170958
+          },
+          "blockedWaitForProducerWallNanos": {
+            "unit": 1,
+            "max": 2596571000,
+            "min": 2596571000,
+            "count": 1,
+            "sum": 2596571000
+          }
+        },
+        "add_input_wall_ns": 0,
+        "output_bytes": 24000,
+        "input_batches": 60,
+        "input_rows": 240,
+        "raw_input_rows": 0,
+        "operator": "LocalExchange",
+        "plan_node_id": "4",
+        "peak_velox_pool_bytes": 0,
+        "blocked_wall_ns": 2596571000,
+        "finish_wall_ns": 442,
+        "get_output_wall_ns": 170958,
+        "output_batches": 60,
+        "output_rows": 240,
+        "input_bytes": 24000,
+        "raw_input_bytes": 0,
+        "operator_id": 0,
+        "pipeline_id": 0
+      },
+      {
+        "runtime": {
+          "runningIsBlockedWallNanos": {
+            "unit": 1,
+            "max": 132242,
+            "min": 132242,
+            "count": 1,
+            "sum": 132242
+          },
+          "runningFinishWallNanos": {
+            "unit": 1,
+            "max": 44901,
+            "min": 44901,
+            "count": 1,
+            "sum": 44901
+          },
+          "runningGetOutputWallNanos": {
+            "unit": 1,
+            "max": 375649,
+            "min": 375649,
+            "count": 1,
+            "sum": 375649
+          },
+          "runningAddInputWallNanos": {
+            "unit": 1,
+            "max": 770209144,
+            "min": 770209144,
+            "count": 1,
+            "sum": 770209144
+          },
+          "driverCpuTimeNanos": {
+            "unit": 1,
+            "max": 242244768,
+            "min": 242244768,
+            "count": 1,
+            "sum": 242244768
+          }
+        },
+        "add_input_wall_ns": 770209144,
+        "output_bytes": 496,
+        "input_batches": 60,
+        "input_rows": 240,
+        "raw_input_rows": 0,
+        "operator": "CudfGroupbyFINAL",
+        "plan_node_id": "5",
+        "peak_velox_pool_bytes": 0,
+        "blocked_wall_ns": 0,
+        "finish_wall_ns": 44901,
+        "get_output_wall_ns": 375649,
+        "output_batches": 1,
+        "output_rows": 4,
+        "input_bytes": 24000,
+        "raw_input_bytes": 0,
+        "operator_id": 1,
+        "pipeline_id": 0
+      },
+      {
+        "runtime": {
+          "runningIsBlockedWallNanos": {
+            "unit": 1,
+            "max": 79406,
+            "min": 79406,
+            "count": 1,
+            "sum": 79406
+          },
+          "runningFinishWallNanos": {
+            "unit": 1,
+            "max": 606569,
+            "min": 606569,
+            "count": 1,
+            "sum": 606569
+          },
+          "runningGetOutputWallNanos": {
+            "unit": 1,
+            "max": 23682,
+            "min": 23682,
+            "count": 1,
+            "sum": 23682
+          },
+          "runningAddInputWallNanos": {
+            "unit": 1,
+            "max": 1071,
+            "min": 1071,
+            "count": 1,
+            "sum": 1071
+          },
+          "driverCpuTimeNanos": {
+            "unit": 1,
+            "max": 668992,
+            "min": 668992,
+            "count": 1,
+            "sum": 668992
+          }
+        },
+        "add_input_wall_ns": 1071,
+        "output_bytes": 304,
+        "input_batches": 1,
+        "input_rows": 4,
+        "raw_input_rows": 0,
+        "operator": "CudfOrderBy",
+        "plan_node_id": "6",
+        "peak_velox_pool_bytes": 0,
+        "blocked_wall_ns": 0,
+        "finish_wall_ns": 606569,
+        "get_output_wall_ns": 23682,
+        "output_batches": 1,
+        "output_rows": 4,
+        "input_bytes": 496,
+        "raw_input_bytes": 0,
+        "operator_id": 2,
+        "pipeline_id": 0
+      },
+      {
+        "runtime": {
+          "runningIsBlockedWallNanos": {
+            "unit": 1,
+            "max": 44240,
+            "min": 44240,
+            "count": 1,
+            "sum": 44240
+          },
+          "runningFinishWallNanos": {
+            "unit": 1,
+            "max": 14581,
+            "min": 14581,
+            "count": 1,
+            "sum": 14581
+          },
+          "runningGetOutputWallNanos": {
+            "unit": 1,
+            "max": 600562,
+            "min": 600562,
+            "count": 1,
+            "sum": 600562
+          },
+          "runningAddInputWallNanos": {
+            "unit": 1,
+            "max": 1405,
+            "min": 1405,
+            "count": 1,
+            "sum": 1405
+          },
+          "driverCpuTimeNanos": {
+            "unit": 1,
+            "max": 630351,
+            "min": 630351,
+            "count": 1,
+            "sum": 630351
+          },
+          "queuedWallNanos": {
+            "unit": 1,
+            "max": 110000,
+            "min": 110000,
+            "count": 1,
+            "sum": 110000
+          }
+        },
+        "add_input_wall_ns": 1405,
+        "output_bytes": 448,
+        "input_batches": 1,
+        "input_rows": 4,
+        "raw_input_rows": 0,
+        "operator": "CudfToVelox",
+        "plan_node_id": "6-to-velox",
+        "peak_velox_pool_bytes": 384,
+        "blocked_wall_ns": 0,
+        "finish_wall_ns": 14581,
+        "get_output_wall_ns": 600562,
+        "output_batches": 1,
+        "output_rows": 4,
+        "input_bytes": 304,
+        "raw_input_bytes": 0,
+        "operator_id": 3,
+        "pipeline_id": 0
+      },
+      {
+        "runtime": {
+          "runningIsBlockedWallNanos": {
+            "unit": 1,
+            "max": 50310,
+            "min": 50310,
+            "count": 1,
+            "sum": 50310
+          },
+          "runningFinishWallNanos": {
+            "unit": 1,
+            "max": 18497,
+            "min": 18497,
+            "count": 1,
+            "sum": 18497
+          },
+          "runningGetOutputWallNanos": {
+            "unit": 1,
+            "max": 20316,
+            "min": 20316,
+            "count": 1,
+            "sum": 20316
+          },
+          "runningAddInputWallNanos": {
+            "unit": 1,
+            "max": 20737,
+            "min": 20737,
+            "count": 1,
+            "sum": 20737
+          },
+          "driverCpuTimeNanos": {
+            "unit": 1,
+            "max": 76221,
+            "min": 76221,
+            "count": 1,
+            "sum": 76221
+          }
+        },
+        "add_input_wall_ns": 20737,
+        "output_bytes": 448,
+        "input_batches": 1,
+        "input_rows": 4,
+        "raw_input_rows": 0,
+        "operator": "CallbackSink",
+        "plan_node_id": "N/A",
+        "peak_velox_pool_bytes": 0,
+        "blocked_wall_ns": 0,
+        "finish_wall_ns": 18497,
+        "get_output_wall_ns": 20316,
+        "output_batches": 1,
+        "output_rows": 4,
+        "input_bytes": 448,
+        "raw_input_bytes": 0,
+        "operator_id": 4,
+        "pipeline_id": 0
+      },
+      {
+        "runtime": {
+          "cudfBufferedInputCopyCallNanos": {
+            "unit": 1,
+            "max": 5930588,
+            "min": 23052,
+            "count": 16920,
+            "sum": 17072516518
+          },
+          "astSumPrograms": {
+            "unit": 0,
+            "max": 1,
+            "min": 1,
+            "count": 4,
+            "sum": 4
+          },
+          "preloadSplitPrepareTimeNanos": {
+            "unit": 1,
+            "max": 344540835,
+            "min": 123170974,
+            "count": 4,
+            "sum": 913744858
+          },
+          "waitForPreloadSplitNanos": {
+            "unit": 1,
+            "max": 1014661,
+            "min": 579350,
+            "count": 4,
+            "sum": 3217097
+          },
+          "astSumExportNanos": {
+            "unit": 0,
+            "max": 34050429,
+            "min": 716886,
+            "count": 60,
+            "sum": 208150373
+          },
+          "numRamRead": {
+            "unit": 0,
+            "max": 4245,
+            "min": 4245,
+            "count": 4,
+            "sum": 16980
+          },
+          "astScanProgressBatches": {
+            "unit": 0,
+            "max": 1,
+            "min": 1,
+            "count": 120,
+            "sum": 120
+          },
+          "astSumExpressions": {
+            "unit": 0,
+            "max": 5,
+            "min": 5,
+            "count": 4,
+            "sum": 20
+          },
+          "astSumPredicatePrograms": {
+            "unit": 0,
+            "max": 1,
+            "min": 1,
+            "count": 4,
+            "sum": 4
+          },
+          "runningAddInputWallNanos": {
+            "unit": 1,
+            "max": 0,
+            "min": 0,
+            "count": 4,
+            "sum": 0
+          },
+          "processedSplits": {
+            "unit": 0,
+            "max": 15,
+            "min": 15,
+            "count": 4,
+            "sum": 60
+          },
+          "astSumCompileNanos": {
+            "unit": 0,
+            "max": 130116395,
+            "min": 129376710,
+            "count": 4,
+            "sum": 519276082
+          },
+          "astEncodedInputRows": {
+            "unit": 0,
+            "max": 68104088,
+            "min": 31902697,
+            "count": 120,
+            "sum": 5999989709
+          },
+          "runningIsBlockedWallNanos": {
+            "unit": 1,
+            "max": 10163,
+            "min": 9134,
+            "count": 4,
+            "sum": 39103
+          },
+          "astSumStateMergeNanos": {
+            "unit": 0,
+            "max": 110737405,
+            "min": 439746,
+            "count": 120,
+            "sum": 1548087170
+          },
+          "astEncodedStateRows": {
+            "unit": 0,
+            "max": 1088,
+            "min": 510,
+            "count": 120,
+            "sum": 95880
+          },
+          "cudfBufferedInputH2DBytes": {
+            "unit": 2,
+            "max": 5604642,
+            "min": 425721,
+            "count": 16920,
+            "sum": 43084134146
+          },
+          "astSumPartialRows": {
+            "unit": 0,
+            "max": 4,
+            "min": 4,
+            "count": 60,
+            "sum": 240
+          },
+          "runningFinishWallNanos": {
+            "unit": 1,
+            "max": 665,
+            "min": 490,
+            "count": 4,
+            "sum": 2274
+          },
+          "astScanFinishedSplits": {
+            "unit": 0,
+            "max": 1,
+            "min": 1,
+            "count": 60,
+            "sum": 60
+          },
+          "totalScanTime": {
+            "unit": 1,
+            "max": 2665126000,
+            "min": 2549024000,
+            "count": 4,
+            "sum": 10383004000
+          },
+          "astSumProjectionNodes": {
+            "unit": 0,
+            "max": 2,
+            "min": 2,
+            "count": 4,
+            "sum": 8
+          },
+          "astSumInputRows": {
+            "unit": 0,
+            "max": 68104088,
+            "min": 31902697,
+            "count": 120,
+            "sum": 5999989709
+          },
+          "driverCpuTimeNanos": {
+            "unit": 1,
+            "max": 1266097533,
+            "min": 886182550,
+            "count": 4,
+            "sum": 4366368401
+          },
+          "totalRemainingFilterWallNanos": {
+            "unit": 1,
+            "max": 0,
+            "min": 0,
+            "count": 4,
+            "sum": 0
+          },
+          "ramReadBytes": {
+            "unit": 2,
+            "max": 10772603559,
+            "min": 10771737646,
+            "count": 4,
+            "sum": 43088066306
+          },
+          "astEncodedPrograms": {
+            "unit": 0,
+            "max": 1,
+            "min": 1,
+            "count": 4,
+            "sum": 4
+          },
+          "runningGetOutputWallNanos": {
+            "unit": 1,
+            "max": 3364394954,
+            "min": 3364260741,
+            "count": 4,
+            "sum": 13457424723
+          },
+          "preloadedSplits": {
+            "unit": 0,
+            "max": 15,
+            "min": 15,
+            "count": 4,
+            "sum": 60
+          },
+          "dataSourceReadWallNanos": {
+            "unit": 1,
+            "max": 3290899000,
+            "min": 3123943000,
+            "count": 4,
+            "sum": 12734477000
+          },
+          "astScanEncodedBatches": {
+            "unit": 0,
+            "max": 1,
+            "min": 1,
+            "count": 120,
+            "sum": 120
+          },
+          "connectorSplitSize": {
+            "unit": 0,
+            "max": 718290398,
+            "min": 717964357,
+            "count": 60,
+            "sum": 43087760786
+          },
+          "readyPreloadedSplits": {
+            "unit": 0,
+            "max": 14,
+            "min": 14,
+            "count": 4,
+            "sum": 56
+          },
+          "cudfBufferedInputHostReadNanos": {
+            "unit": 1,
+            "max": 1301721,
+            "min": 37612,
+            "count": 16920,
+            "sum": 5583040430
+          }
+        },
+        "add_input_wall_ns": 0,
+        "output_bytes": 24000,
+        "input_batches": 60,
+        "input_rows": 240,
+        "raw_input_rows": 5999989709,
+        "operator": "TableScan",
+        "plan_node_id": "0",
+        "peak_velox_pool_bytes": 1664,
+        "blocked_wall_ns": 0,
+        "finish_wall_ns": 2274,
+        "get_output_wall_ns": 13457424723,
+        "output_batches": 60,
+        "output_rows": 240,
+        "input_bytes": 24000,
+        "raw_input_bytes": 43087760786,
+        "operator_id": 0,
+        "pipeline_id": 1
+      },
+      {
+        "runtime": {
+          "runningIsBlockedWallNanos": {
+            "unit": 1,
+            "max": 21181,
+            "min": 18493,
+            "count": 4,
+            "sum": 78299
+          },
+          "runningFinishWallNanos": {
+            "unit": 1,
+            "max": 11157,
+            "min": 10115,
+            "count": 4,
+            "sum": 42587
+          },
+          "runningGetOutputWallNanos": {
+            "unit": 1,
+            "max": 32086,
+            "min": 29383,
+            "count": 4,
+            "sum": 121792
+          },
+          "runningAddInputWallNanos": {
+            "unit": 1,
+            "max": 506906,
+            "min": 301647,
+            "count": 4,
+            "sum": 1712106
+          },
+          "driverCpuTimeNanos": {
+            "unit": 1,
+            "max": 496453,
+            "min": 305312,
+            "count": 4,
+            "sum": 1656999
+          },
+          "queuedWallNanos": {
+            "unit": 1,
+            "max": 114000,
+            "min": 57000,
+            "count": 4,
+            "sum": 356000
+          }
+        },
+        "add_input_wall_ns": 1712106,
+        "output_bytes": 24000,
+        "input_batches": 60,
+        "input_rows": 240,
+        "raw_input_rows": 0,
+        "operator": "CudfLocalPartition",
+        "plan_node_id": "4",
+        "peak_velox_pool_bytes": 0,
+        "blocked_wall_ns": 0,
+        "finish_wall_ns": 42587,
+        "get_output_wall_ns": 121792,
+        "output_batches": 60,
+        "output_rows": 240,
+        "input_bytes": 24000,
+        "raw_input_bytes": 0,
+        "operator_id": 1,
+        "pipeline_id": 1
+      }
+    ],
+    "splits": 60,
+    "task_execution_ms": 3370,
+    "result_rows": 4,
+    "seconds": 3.371002161,
+    "repeat": 6,
+    "event": "query_pass"
+  }
+}

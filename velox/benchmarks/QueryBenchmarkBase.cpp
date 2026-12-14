@@ -16,6 +16,8 @@
 
 #include "velox/benchmarks/QueryBenchmarkBase.h"
 #include <folly/String.h>
+#include <folly/json.h>
+#include <chrono>
 #include <iostream>
 #include "velox/common/base/SuccinctPrinter.h"
 #include "velox/common/caching/SsdCache.h"
@@ -65,6 +67,10 @@ DEFINE_int32(
     "GB of process memory for cache and query.. if "
     "non-0, uses mmap to allocator and in-process data cache.");
 DEFINE_int32(num_repeats, 1, "Number of times to run each query");
+DEFINE_bool(
+    benchmark_json_stats,
+    false,
+    "Print per-repeat wall time and operator counters outside the timed query.");
 DEFINE_int32(num_io_threads, 8, "Threads for speculative IO");
 DEFINE_string(
     test_flags_file,
@@ -168,6 +174,24 @@ void QueryBenchmarkBase::printResults(
     }
     for (vector_size_t i = 0; i < vector->size(); ++i) {
       out << vector->toString(i) << std::endl;
+      if (FLAGS_benchmark_json_stats) {
+        auto values = folly::dynamic::array();
+        for (const auto& column : vector->children()) {
+          if (column->isNullAt(i)) {
+            values.push_back(nullptr);
+          } else if (column->typeKind() == TypeKind::DOUBLE) {
+            values.push_back(column->as<SimpleVector<double>>()->valueAt(i));
+          } else if (column->typeKind() == TypeKind::BIGINT) {
+            values.push_back(column->as<SimpleVector<int64_t>>()->valueAt(i));
+          } else {
+            values.push_back(column->toString(i));
+          }
+        }
+        out << folly::toJson(
+                   folly::dynamic::object("event", "query_result")(
+                       "values", std::move(values)))
+            << std::endl;
+      }
     }
   }
 }
@@ -292,8 +316,12 @@ void QueryBenchmarkBase::shutdown() {
 exec::test::AssertQueryBuilder QueryBenchmarkBase::makeQuery(
     const TpchPlan& tpchPlan,
     const std::unordered_map<std::string, std::string>& queryConfigs) {
-  exec::test::AssertQueryBuilder builder(tpchPlan.plan);
-  builder.maxDrivers(FLAGS_num_drivers).configs(queryConfigs).configs(config_);
+  auto effectiveConfigs = queryConfigs;
+  for (const auto& [key, value] : config_)
+    effectiveConfigs[key] = value;
+  exec::test::AssertQueryBuilder builder(
+      preparePlan(tpchPlan.plan, effectiveConfigs));
+  builder.maxDrivers(FLAGS_num_drivers).configs(effectiveConfigs);
   for (const auto& [nodeId, paths] : tpchPlan.dataFiles) {
     std::vector<std::shared_ptr<connector::ConnectorSplit>> splits;
     for (const auto& path : paths) {
@@ -311,7 +339,53 @@ exec::TaskPtr QueryBenchmarkBase::run(
   try {
     exec::TaskPtr task;
     for (auto repeat = 0; repeat < FLAGS_num_repeats; ++repeat) {
-      makeQuery(tpchPlan, queryConfigs).countResults(task);
+      const auto start = std::chrono::steady_clock::now();
+      const auto resultRows =
+          makeQuery(tpchPlan, queryConfigs).countResults(task);
+      const auto elapsed = std::chrono::duration<double>(
+                               std::chrono::steady_clock::now() - start)
+                               .count();
+      if (FLAGS_benchmark_json_stats) {
+        const auto stats = task->taskStats();
+        auto operators = folly::dynamic::array();
+        for (const auto& pipeline : stats.pipelineStats) {
+          for (const auto& op : pipeline.operatorStats) {
+            folly::dynamic runtime = folly::dynamic::object();
+            for (const auto& [name, metric] : op.runtimeStats) {
+              runtime[name] = folly::dynamic::object("sum", metric.sum)(
+                  "count", metric.count)("min", metric.min)("max", metric.max)(
+                  "unit", static_cast<int>(metric.unit));
+            }
+            operators.push_back(
+                folly::dynamic::object("pipeline_id", op.pipelineId)(
+                    "operator_id", op.operatorId)(
+                    "plan_node_id", op.planNodeId)("operator", op.operatorType)(
+                    "raw_input_bytes", op.rawInputBytes)(
+                    "raw_input_rows", op.rawInputPositions)(
+                    "input_bytes", op.inputBytes)(
+                    "input_rows", op.inputPositions)(
+                    "input_batches", op.inputVectors)(
+                    "output_bytes", op.outputBytes)(
+                    "output_rows", op.outputPositions)(
+                    "output_batches", op.outputVectors)(
+                    "add_input_wall_ns", op.addInputTiming.wallNanos)(
+                    "get_output_wall_ns", op.getOutputTiming.wallNanos)(
+                    "finish_wall_ns", op.finishTiming.wallNanos)(
+                    "blocked_wall_ns", op.blockedWallNanos)(
+                    "peak_velox_pool_bytes",
+                    op.memoryStats.peakTotalMemoryReservation)(
+                    "runtime", std::move(runtime)));
+          }
+        }
+        const folly::dynamic record =
+            folly::dynamic::object("event", "query_pass")("repeat", repeat)(
+                "seconds", elapsed)("result_rows", resultRows)(
+                "task_execution_ms",
+                stats.executionEndTimeMs - stats.executionStartTimeMs)(
+                "splits", stats.numFinishedSplits)(
+                "operators", std::move(operators));
+        std::cout << folly::toJson(record) << std::endl;
+      }
     }
     return task;
   } catch (const std::exception& e) {

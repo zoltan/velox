@@ -41,6 +41,12 @@ class CudfTpchBenchmark : public TpchBenchmark {
       const facebook::velox::exec::test::TpchPlan& plan) override;
 
   void shutdown() override;
+
+ protected:
+  facebook::velox::core::PlanNodePtr preparePlan(
+      const facebook::velox::core::PlanNodePtr& plan,
+      const std::unordered_map<std::string, std::string>& effectiveConfigs)
+      override;
 };
 
 namespace facebook::velox::cudf_velox {

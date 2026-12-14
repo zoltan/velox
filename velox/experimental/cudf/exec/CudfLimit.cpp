@@ -83,7 +83,8 @@ RowVectorPtr CudfLimit::doGetOutput() {
         cudfInput->getTableView(),
         {static_cast<int>(remainingOffset_),
          static_cast<int>(remainingOffset_ + outputSize)},
-        cudfInput->stream());
+        cudfInput->stream(),
+        tempMrs());
 
     auto materializedTable = std::make_unique<cudf::table>(
         slicedTable[0], cudfInput->stream(), withTempMr(get_output_mr()));
@@ -121,7 +122,8 @@ RowVectorPtr CudfLimit::doGetOutput() {
   auto slicedTable = cudf::slice(
       cudfInput->getTableView(),
       {0, static_cast<int>(remainingLimit_)},
-      cudfInput->stream());
+      cudfInput->stream(),
+      tempMrs());
 
   auto materializedTable = std::make_unique<cudf::table>(
       slicedTable[0], cudfInput->stream(), withTempMr(get_output_mr()));

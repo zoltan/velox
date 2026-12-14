@@ -16,6 +16,7 @@
 
 #include "velox/experimental/cudf/CudfNoDefaults.h"
 #include "velox/experimental/cudf/connectors/hive/BufferedInputDataSource.h"
+#include "velox/experimental/cudf/connectors/hive/CudfEncodedConsumer.h"
 #include "velox/experimental/cudf/connectors/hive/CudfSplitReader.h"
 #include "velox/experimental/cudf/exec/GpuResources.h"
 #include "velox/experimental/cudf/exec/VeloxCudfInterop.h"
@@ -414,7 +415,7 @@ std::optional<CudfSplitReader::TableChunk> CudfSplitReader::next(
 
   // Filters applied in readNextChunk() compare at the read units; callers see
   // only the session unit.
-  if (nativeTimestampType_) {
+  if (nativeTimestampType_ && !chunkOpt->partialStateType) {
     auto columns = chunkOpt->table->release();
     for (auto& column : columns) {
       column = castTimestampColumns(
@@ -456,7 +457,9 @@ std::optional<CudfSplitReader::TableChunk> CudfSplitReader::readNextChunk() {
     return TableChunk{
         std::make_unique<cudf::table>(
             std::vector<std::unique_ptr<cudf::column>>{}),
-        static_cast<vector_size_t>(numRows)};
+        static_cast<vector_size_t>(numRows),
+        {},
+        numRows};
   }
 
   VELOX_CHECK_NOT_NULL(splitReader_, "cuDF parquet reader not present");
@@ -468,18 +471,61 @@ std::optional<CudfSplitReader::TableChunk> CudfSplitReader::readNextChunk() {
     return std::nullopt;
   }
 
-  if (not passState_->isChunkingSetup) {
-    setupChunkingForCurrentPass(outputMr);
-    VELOX_CHECK(
-        splitReader_->has_next_table_chunk(),
-        "cuDF row group pass did not produce a table chunk");
+  cudf::io::table_with_metadata tableWithMetadata;
+  bool passFinished;
+  uint64_t rawRows = 0;
+  if (rowGroupBatchSize_ > 0) {
+    startColumnChunkFetch();
+    passState_->fetch.wait();
+    rawRows = splitReader_->total_rows_in_row_groups(
+        passState_->passes[passState_->currentPass]);
+    if (encodedConsumer_ && !prependRowIndex_) {
+      const auto& groups = passState_->passes[passState_->currentPass];
+      auto options = materializationOptions_;
+      options.enable_output_dict_columns(false);
+      auto pages = splitReader_->prepare_encoded_pages(
+          groups,
+          passState_->fetch.data,
+          options,
+          stream_,
+          withTempMr(outputMr));
+      if (pages) {
+        auto states = encodedConsumer_->consume(
+            *pages, readColumnNames_, stream_, outputMr);
+        if (states) {
+          auto rows = splitReader_->total_rows_in_row_groups(groups);
+          releaseCurrentPassData();
+          ++passState_->currentPass;
+          if (passState_->currentPass < passState_->passes.size())
+            startColumnChunkFetch();
+          else
+            passState_->passes.clear();
+          return TableChunk{
+              std::move(states), rows, encodedConsumer_->stateType(), rows};
+        }
+      }
+    }
+    tableWithMetadata = splitReader_->materialize_all_columns(
+        passState_->passes[passState_->currentPass],
+        passState_->fetch.data,
+        materializationOptions_,
+        stream_,
+        withTempMr(outputMr));
+    passFinished = true;
+  } else {
+    if (not passState_->isChunkingSetup) {
+      setupChunkingForCurrentPass(outputMr);
+      VELOX_CHECK(
+          splitReader_->has_next_table_chunk(),
+          "cuDF row group pass did not produce a table chunk");
+    }
+    rawRows = splitReader_->next_table_chunk_row_count();
+    tableWithMetadata = splitReader_->materialize_all_columns_chunk();
+    passFinished = not splitReader_->has_next_table_chunk();
   }
 
-  auto tableWithMetadata = splitReader_->materialize_all_columns_chunk();
-
-  // This was the last chunk of the pass. Drop its fetch buffers and begin
-  // I/O for the next pass while the caller consumes this table.
-  if (not splitReader_->has_next_table_chunk()) {
+  // Drop the completed pass's fetch buffers and prefetch the next batch.
+  if (passFinished) {
     releaseCurrentPassData();
     passState_->isChunkingSetup = false;
     ++passState_->currentPass;
@@ -497,7 +543,7 @@ std::optional<CudfSplitReader::TableChunk> CudfSplitReader::readNextChunk() {
       stream_,
       outputMr);
   const auto numRows = table->num_rows();
-  return TableChunk{std::move(table), numRows};
+  return TableChunk{std::move(table), numRows, {}, rawRows};
 }
 
 void CudfSplitReader::startColumnChunkFetch() {
@@ -541,7 +587,7 @@ void CudfSplitReader::setupChunkingForCurrentPass(
       passReadLimit_,
       passState_->passes[passState_->currentPass],
       passState_->fetch.data,
-      readerOptions_,
+      materializationOptions_,
       stream_,
       withTempMr(mr));
 
@@ -761,16 +807,17 @@ void CudfSplitReader::setupReaderOptions() {
           .case_sensitive_names(not caseInsensitiveColumnNames_)
           .build();
 
+  readerOptions_.enable_output_dict_columns(sessionProperties->get<bool>(
+      "cudf.test.dictionary_output",
+      cudfHiveConfig_->config()->get<bool>(
+          "cudf.test.dictionary_output", false)));
+
   // Set skip_bytes and num_bytes if available
   if (split_->start != 0) {
     readerOptions_.set_skip_bytes(split_->start);
   }
   if (split_->size() != std::numeric_limits<uint64_t>::max()) {
     readerOptions_.set_num_bytes(split_->size());
-  }
-
-  if (auto* filter = pushdownFilter(); filter != nullptr) {
-    readerOptions_.set_filter(*filter);
   }
 
   // Skip column selection when reading every file column in file order
@@ -780,6 +827,15 @@ void CudfSplitReader::setupReaderOptions() {
 
   if (prependRowIndex_) {
     readerOptions_.enable_prepend_row_index_column(true);
+  }
+  // Snapshot all options before attaching the pruning/row predicate. A marked
+  // consumer owns exact row filtering; every ordinary reader keeps it here.
+  materializationOptions_ = readerOptions_;
+  if (auto* filter = pushdownFilter(); filter != nullptr) {
+    readerOptions_.set_filter(*filter);
+  }
+  if (!consumerOwnsFilter_) {
+    materializationOptions_ = readerOptions_;
   }
 }
 
@@ -850,6 +906,10 @@ void CudfSplitReader::createCudfReader() {
       "cuDF parquet reader supports a single parquet metadata per split");
 
   const auto* sessionProperties = connectorQueryCtx_->sessionProperties();
+  rowGroupBatchSize_ = sessionProperties->get<uint32_t>(
+      "cudf.test.row_group_batch_size",
+      cudfHiveConfig_->config()->get<uint32_t>(
+          "cudf.test.row_group_batch_size", 0));
   chunkReadLimit_ =
       cudfHiveConfig_->maxChunkReadLimitSession(sessionProperties);
   passReadLimit_ = cudfHiveConfig_->maxPassReadLimitSession(sessionProperties);
@@ -894,7 +954,7 @@ CudfSplitReader::RowGroupPasses CudfSplitReader::selectRowGroupPasses() {
   // Filter row groups using column chunk statistics
   if (readerOptions_.get_filter().has_value()) {
     rowGroupIndices = splitReader_->filter_row_groups_with_stats(
-        rowGroupIndices, readerOptions_, stream_);
+        rowGroupIndices, readerOptions_, stream_, tempMrs());
   }
 
   const auto numRowGroups = std::accumulate(
@@ -912,11 +972,30 @@ CudfSplitReader::RowGroupPasses CudfSplitReader::selectRowGroupPasses() {
 
   // Construct row group passes using all (or selected) columns for pass memory
   // estimation.
-  return splitReader_->construct_row_group_passes(
+  auto passes = splitReader_->construct_row_group_passes(
       cudf::io::parquet::experimental::read_columns_mode::ALL_COLUMNS,
       rowGroupIndices,
       passReadLimit_,
       readerOptions_);
+  if (rowGroupBatchSize_ == 0) {
+    return passes;
+  }
+
+  // Preserve cuDF's memory-limited passes, subdividing on row-group boundaries.
+  // A split currently has one source (checked when creating the reader).
+  RowGroupPasses batches;
+  for (const auto& pass : passes) {
+    VELOX_CHECK_EQ(pass.size(), 1);
+    const auto& groups = pass.front();
+    for (std::size_t start = 0; start < groups.size();) {
+      const auto end =
+          start + std::min(rowGroupBatchSize_, groups.size() - start);
+      batches.push_back(
+          {RowGroupIndices(groups.begin() + start, groups.begin() + end)});
+      start = end;
+    }
+  }
+  return batches;
 }
 
 void CudfSplitReader::totalScanTimeCalculator(void* userData) {

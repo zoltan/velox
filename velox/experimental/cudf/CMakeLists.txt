@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+option(VELOX_CUDF_BUILD_AST_SUM_PROTOTYPE "Build the private AST/UDF reduction experiment" OFF)
 add_subdirectory(connectors)
 add_subdirectory(exec)
 add_subdirectory(expression)

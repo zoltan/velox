@@ -637,7 +637,8 @@ struct ApproxDistinctAggregator : ReduceAggregator {
     auto sketch_size = static_cast<cudf::size_type>(sketch_bytes.size());
 
     cudf::size_type offsets[2] = {0, sketch_size};
-    rmm::device_buffer offsets_device{2 * sizeof(cudf::size_type), stream, mr};
+    cuda::device_buffer<cudf::size_type> offsets_device{
+        stream, mr, 2, cuda::no_init};
     CUDF_CUDA_TRY(cudaMemcpyAsync(
         offsets_device.data(),
         offsets,
@@ -645,7 +646,8 @@ struct ApproxDistinctAggregator : ReduceAggregator {
         cudaMemcpyHostToDevice,
         stream.get()));
 
-    rmm::device_buffer chars_buffer{sketch_bytes.size(), stream, mr};
+    cuda::device_buffer<char> chars_buffer{
+        stream, mr, sketch_bytes.size(), cuda::no_init};
     CUDF_CUDA_TRY(cudaMemcpyAsync(
         chars_buffer.data(),
         sketch_bytes.data(),

@@ -275,6 +275,12 @@ class TableScanAdapter : public OperatorAdapter {
     // the CPU is not compiled as a GPU scan.
     if (const auto reason = tableScanCannotReadReason(op, *tableScanNode);
         reason.has_value()) {
+      VELOX_USER_CHECK(
+          !std::dynamic_pointer_cast<
+              const connector::hive::CudfAggregateTableHandle>(
+              tableScanNode->tableHandle()),
+          "Cannot execute lowered aggregate scan: {}",
+          *reason);
       LOG_FALLBACK(
           "TableScan is not read on the GPU by the cuDF data source, PlanNode id: {}: {}",
           planNode->id(),
@@ -288,9 +294,15 @@ class TableScanAdapter : public OperatorAdapter {
     // every cast in the filter is one legacy_cast leaves as is.
     // TODO: Remove this check once the data source folds with the session
     // QueryConfig (facebookincubator/velox#19476).
+    const auto resolved = connector::hive::resolveCudfScan(
+        tableScanNode->outputType(), tableScanNode->tableHandle());
+    if (resolved.aggregate) {
+      resolved.aggregate->validateSettings(ctx->queryConfig());
+      resolved.aggregate->validateOutput(
+          tableScanNode->outputType(), tableScanNode->assignments());
+    }
     const auto hiveTableHandle = std::dynamic_pointer_cast<
-        const velox::connector::hive::HiveTableHandle>(
-        tableScanNode->tableHandle());
+        const velox::connector::hive::HiveTableHandle>(resolved.rawTable);
     VELOX_CHECK_NOT_NULL(hiveTableHandle);
     const auto& remainingFilter = hiveTableHandle->remainingFilter();
     if (ctx->queryConfig().isLegacyCast() && remainingFilter &&

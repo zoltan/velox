@@ -20,7 +20,13 @@
 #include "velox/dwio/common/ReaderFactory.h"
 #include "velox/tpch/gen/TpchGen.h"
 
+#include <gflags/gflags.h>
 #include <fstream>
+
+DEFINE_bool(
+    tpch_q1_scaled_int_input,
+    false,
+    "Read the seven-column Q1 INT32 schema; divide price, discount and tax by 100.");
 
 namespace facebook::velox::exec::test {
 
@@ -85,6 +91,30 @@ void TpchQueryBuilder::readFileSchema(
           ->createReader(std::move(input), readerOptions);
   const auto fileType = reader->rowType();
   const auto fileColumnNames = fileType->names();
+  if (FLAGS_tpch_q1_scaled_int_input && tableName == kLineitem) {
+    const std::vector<std::string> names{
+        "l_quantity",
+        "l_extendedprice",
+        "l_discount",
+        "l_tax",
+        "l_returnflag",
+        "l_linestatus",
+        "l_shipdate"};
+    VELOX_CHECK_EQ(fileColumnNames.size(), names.size());
+    std::vector<TypePtr> types;
+    std::unordered_map<std::string, std::string> mapping;
+    for (size_t i = 0; i < names.size(); ++i) {
+      const auto type = fileType->findChild(names[i]);
+      if (i < 4) {
+        VELOX_CHECK_EQ(type->kind(), TypeKind::INTEGER);
+      }
+      types.push_back(type);
+      mapping.emplace(names[i], names[i]);
+    }
+    tableMetadata_[tableName].type = ROW(names, std::move(types));
+    tableMetadata_[tableName].fileColumnNames = std::move(mapping);
+    return;
+  }
   // There can be extra columns in the file towards the end.
   VELOX_CHECK_GE(fileColumnNames.size(), columns.size());
   std::unordered_map<std::string, std::string> fileColumnNamesMap(
@@ -219,11 +249,23 @@ TpchPlan TpchQueryBuilder::getQ1Plan() const {
 
   core::PlanNodeId lineitemPlanNodeId;
 
+  auto builder = PlanBuilder(pool_.get());
+  builder.filtersAsNode(filtersAsNode_)
+      .tableScan(kLineitem, selectedRowType, fileColumnNames, {filter})
+      .captureScanNodeId(lineitemPlanNodeId);
+  if (FLAGS_tpch_q1_scaled_int_input) {
+    // Restore the original DOUBLE values using ordinary Velox expressions.
+    // These projections are inside the timed query, before the usual Q1 plan.
+    builder.project(
+        {"l_returnflag",
+         "l_linestatus",
+         "cast(l_quantity as double) AS l_quantity",
+         "cast(l_extendedprice as double) / 100.0 AS l_extendedprice",
+         "cast(l_discount as double) / 100.0 AS l_discount",
+         "cast(l_tax as double) / 100.0 AS l_tax"});
+  }
   auto plan =
-      PlanBuilder(pool_.get())
-          .filtersAsNode(filtersAsNode_)
-          .tableScan(kLineitem, selectedRowType, fileColumnNames, {filter})
-          .captureScanNodeId(lineitemPlanNodeId)
+      builder
           .project(
               {"l_returnflag",
                "l_linestatus",

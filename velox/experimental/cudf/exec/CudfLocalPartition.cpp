@@ -248,8 +248,8 @@ void CudfLocalPartition::doAddInput(RowVectorPtr input) {
     partitionOffsets.erase(partitionOffsets.begin());
     partitionOffsets.pop_back();
 
-    auto partitionedTables =
-        cudf::split(partitionedTable->view(), partitionOffsets, stream);
+    auto partitionedTables = cudf::split(
+        partitionedTable->view(), partitionOffsets, stream, tempMrs());
 
     // DM: We should investigate if keeping partitionedTables alive and using
     // the table view in partitionData is more efficient than creating a new

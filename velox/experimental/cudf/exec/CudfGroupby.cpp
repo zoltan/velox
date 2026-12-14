@@ -788,7 +788,7 @@ std::unique_ptr<cudf::column> makeSumCountState(
   return std::make_unique<cudf::column>(
       cudf::data_type(cudf::type_id::STRUCT),
       size,
-      rmm::device_buffer{},
+      cuda::device_buffer<std::byte>{stream, mr},
       std::move(nullMask),
       numNulls,
       std::move(children));
@@ -1165,7 +1165,7 @@ struct GroupbyStddevSampAggregator : GroupbyAggregator {
     return std::make_unique<cudf::column>(
         cudf::data_type(cudf::type_id::STRUCT),
         size,
-        rmm::device_buffer{},
+        cuda::device_buffer<std::byte>{stream, mr},
         cudf::create_null_mask(
             0, cudf::mask_state::UNALLOCATED, stream, withTempMr(mr)),
         0,
@@ -1359,7 +1359,8 @@ struct GroupbyArrayAggAggregator final : GroupbyAggregator {
       return lists;
     }
     auto view = lists;
-    if (lists.has_nulls() && cudf::has_nonempty_nulls(lists, stream)) {
+    if (lists.has_nulls() &&
+        cudf::has_nonempty_nulls(lists, stream, tempMrs())) {
       purgedInput_ = cudf::purge_nonempty_nulls(lists, stream, withTempMr(mr));
       view = purgedInput_->view();
     }
@@ -1855,7 +1856,7 @@ void CudfGroupby::computeFinalGroupbyStreaming(CudfVectorPtr input) {
       streamingGroupbyCapacity_ = scaleStreamingGroupbyCapacity(
           inputRows, capacityMultiplier, safeCapacity);
       streamingGroupby_ = createStreamingGroupby(streamingGroupbyCapacity_);
-      streamingGroupby_->aggregate(preparedInput, stateStream);
+      streamingGroupby_->aggregate(preparedInput, stateStream, tempMrs());
       auto lockedStats = stats_.wlock();
       lockedStats->addRuntimeStat(
           std::string{kStreamingGroupbyUsedStat}, RuntimeCounter(1));
@@ -1884,8 +1885,8 @@ void CudfGroupby::computeFinalGroupbyStreaming(CudfVectorPtr input) {
         // the old valid state. The conservative distinct+rows bound guarantees
         // that neither operation can overflow the replacement.
         auto replacement = createStreamingGroupby(newCapacity);
-        replacement->aggregate(preparedInput, stateStream);
-        replacement->merge(*streamingGroupby_, stateStream);
+        replacement->aggregate(preparedInput, stateStream, tempMrs());
+        replacement->merge(*streamingGroupby_, stateStream, tempMrs());
         // streaming_groupby's destructor has no stream parameter. Ensure the
         // merge has finished reading the old persistent state before dropping
         // it.
@@ -1897,7 +1898,7 @@ void CudfGroupby::computeFinalGroupbyStreaming(CudfVectorPtr input) {
         lockedStats->addRuntimeStat(
             std::string{kStreamingGroupbyRebuildsStat}, RuntimeCounter(1));
       } else {
-        streamingGroupby_->aggregate(preparedInput, stateStream);
+        streamingGroupby_->aggregate(preparedInput, stateStream, tempMrs());
       }
     }
   } catch (...) {

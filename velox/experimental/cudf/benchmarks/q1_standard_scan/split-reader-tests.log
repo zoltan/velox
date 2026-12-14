@@ -1,0 +1,14 @@
+[==========] Running 3 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 3 tests from CudfSplitReaderTest
+[ RUN      ] CudfSplitReaderTest.setsPushdownFilterAfterReadingMetadata
+[       OK ] CudfSplitReaderTest.setsPushdownFilterAfterReadingMetadata (287 ms)
+[ RUN      ] CudfSplitReaderTest.timestampConfigRejectsDays
+[       OK ] CudfSplitReaderTest.timestampConfigRejectsDays (5 ms)
+[ RUN      ] CudfSplitReaderTest.timestampTypeFollowsSession
+[       OK ] CudfSplitReaderTest.timestampTypeFollowsSession (31 ms)
+[----------] 3 tests from CudfSplitReaderTest (323 ms total)
+
+[----------] Global test environment tear-down
+[==========] 3 tests from 1 test suite ran. (351 ms total)
+[  PASSED  ] 3 tests.

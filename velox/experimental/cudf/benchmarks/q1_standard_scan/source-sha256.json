@@ -1,0 +1,178 @@
+{
+  "CMake/resolve_dependency_modules/cudf.cmake": {
+    "tested_sha256": "0616f5c6840d219bde91688a89169abce70a9dca0e9eb012f444f9541771be61",
+    "published_sha256": "bcdc813803887e523397893358aab1ec28852b2845c0dd06eb1f1e154787510f"
+  },
+  "CMake/resolve_dependency_modules/rapids-cmake-source.cmake": {
+    "tested_sha256": "14787fe618742bd18e704437472c464b7ba72a566854c1b1bd668279bd0f6dec",
+    "published_sha256": "14787fe618742bd18e704437472c464b7ba72a566854c1b1bd668279bd0f6dec"
+  },
+  "velox/benchmarks/QueryBenchmarkBase.cpp": {
+    "tested_sha256": "da98eb6bddc0399178586963a2ffec6b4ad1dcec0f857951990315b4ee3cd42a",
+    "published_sha256": "da98eb6bddc0399178586963a2ffec6b4ad1dcec0f857951990315b4ee3cd42a"
+  },
+  "velox/benchmarks/QueryBenchmarkBase.h": {
+    "tested_sha256": "800962ef86065f8279be206813cdcfbaf67ffb7c90bc879505a01ad15406f022",
+    "published_sha256": "800962ef86065f8279be206813cdcfbaf67ffb7c90bc879505a01ad15406f022"
+  },
+  "velox/benchmarks/tpch/TpchBenchmark.cpp": {
+    "tested_sha256": "5c1fc30b79d6c3a91f385ff61be0d060262e72fecaee156c1f11bd9b2ee68d75",
+    "published_sha256": "5c1fc30b79d6c3a91f385ff61be0d060262e72fecaee156c1f11bd9b2ee68d75"
+  },
+  "velox/exec/tests/utils/TpchQueryBuilder.cpp": {
+    "tested_sha256": "003ce3439f9669fe2a2818ea2bfbc4fb3520d0ea1b93f183e1586cc25508735a",
+    "published_sha256": "003ce3439f9669fe2a2818ea2bfbc4fb3520d0ea1b93f183e1586cc25508735a"
+  },
+  "velox/experimental/cudf/CMakeLists.txt": {
+    "tested_sha256": "2ced9007124577198fcda7753fbd16e449f0d2b30f0abfe73c57da4f931c01c8",
+    "published_sha256": "2ced9007124577198fcda7753fbd16e449f0d2b30f0abfe73c57da4f931c01c8"
+  },
+  "velox/experimental/cudf/benchmarks/CMakeLists.txt": {
+    "tested_sha256": "5f41443efcce9d355ddbb18258483a02c18c3d84efa5ee143b4f939e3effcdc5",
+    "published_sha256": "5f41443efcce9d355ddbb18258483a02c18c3d84efa5ee143b4f939e3effcdc5"
+  },
+  "velox/experimental/cudf/benchmarks/CudfTpchBenchmark.cpp": {
+    "tested_sha256": "87a59c86e94dd0d7563e57ecc4299526675b4ebe5f44618a372de0f2f9f44adf",
+    "published_sha256": "b82da2a100d32cac8650305280764819eebf875e443de1bfc04cb5fcc8341bf6"
+  },
+  "velox/experimental/cudf/benchmarks/CudfTpchBenchmark.h": {
+    "tested_sha256": "72b7a7b3cc868859515d71dbc754a6a3b59fd37aadeaa2f8fd7a7bf8c427c8a8",
+    "published_sha256": "002f4a51b119767e2e34c70c47fc29d7a4733ac5006cf26909cea56c9344653e"
+  },
+  "velox/experimental/cudf/connectors/hive/BufferedInputDataSource.cpp": {
+    "tested_sha256": "a1576b4b61d412fd04985e1f4550f533210df152e48ebaa56aa754a14cd6af62",
+    "published_sha256": "0878bbfc46747af82ead79d9a0964d537b46e0bae7a3040ed0ef333b08176c4c"
+  },
+  "velox/experimental/cudf/connectors/hive/CMakeLists.txt": {
+    "tested_sha256": "8c5766a8dbbbbcaef1a8e89f24818cf573e4125713d0d9c8e044730bf830d8ae",
+    "published_sha256": "1e7e8081ae90ec8e64a438535209bdb6d062a6e3995f4d55b69026728c35a93e"
+  },
+  "velox/experimental/cudf/connectors/hive/CudfAggregateTableHandle.cpp": {
+    "tested_sha256": "eb84e8bad1e03d36b380ec26af711a9c64b1deb98c4edd668b34b7646622e3a0",
+    "published_sha256": "df3223e254a5008383c60d33fabde05f51a9e66424619eba151a617a971ad8bb"
+  },
+  "velox/experimental/cudf/connectors/hive/CudfEncodedConsumer.h": {
+    "tested_sha256": "a41b2ef09e673ec580b0a96d42abd56d42d6d573501fcc7bc38484bb825971db",
+    "published_sha256": "a4c48a78f20ac72651a1678fbcf0453b84d7a8427ef6a7609fd21aae33a72e8b"
+  },
+  "velox/experimental/cudf/connectors/hive/CudfHiveConnector.cpp": {
+    "tested_sha256": "6dbe62a787a2c23d5d52e46bb0dfceaf1d80f585d7379418432f7f365804da7e",
+    "published_sha256": "77cd5d7c68b1b2e45aff260fb198a07fcf6bcf0188484f2efdec4f8d1d8f17cc"
+  },
+  "velox/experimental/cudf/connectors/hive/CudfHiveDataSource.cpp": {
+    "tested_sha256": "0916843f2a10b1be3c987f2bf9bf5c6b96396ec6a82f8967e6ba1a72be1b3aad",
+    "published_sha256": "4f2981bd03c712bd6daef9409870b6f47c40765f31d401c5212331c631eb8758"
+  },
+  "velox/experimental/cudf/connectors/hive/CudfHiveDataSource.h": {
+    "tested_sha256": "e416e2a3923aca943dcbcae88c9de79b9dd0676b5152bb11f5d5ab1d16f2d525",
+    "published_sha256": "0d48dce4c89ca50806cd197c27522e5381b1ca54ebbbd847a4eec6b22ee0b837"
+  },
+  "velox/experimental/cudf/connectors/hive/CudfScanAggregation.cpp": {
+    "tested_sha256": "e6db1319ff795a8ff0fa8ab3b3fbee80c819b8a8566bc0190c7b3ef6bd94b699",
+    "published_sha256": "e60e0bd6293d57e194593d82b728f75e869145b86fc19592df758da059772c1b"
+  },
+  "velox/experimental/cudf/connectors/hive/CudfScanAggregation.h": {
+    "tested_sha256": "3fe56a1c37d37f53f0760eba30e931a5d9018a79d7da4fbeea1267451eeb995b",
+    "published_sha256": "7e6ca53f39a19dfef35f7ba72343b8b198ab77d11bcf3fefec9b44e5fae110ed"
+  },
+  "velox/experimental/cudf/connectors/hive/CudfSplitReader.cpp": {
+    "tested_sha256": "2a3b1e8b277c7408ffbaeb9de324e13baa39cf2aac1eb1dd245b35f14b35b486",
+    "published_sha256": "37641bef0ebaa31f1d2510b44041887c6a67cda47f2251d19ced685bed80bcc2"
+  },
+  "velox/experimental/cudf/connectors/hive/CudfSplitReader.h": {
+    "tested_sha256": "745bd4e3f78ee95afce356fbc1b39b39e4faa168359031d5341c7c6baab3ddd9",
+    "published_sha256": "ac905531033bb8d66b3cec660d83d07e533a96c4fa5aef82cc31fc3a2386af1c"
+  },
+  "velox/experimental/cudf/connectors/hive/CudfSplitReaderByteFetch.h": {
+    "tested_sha256": "93b04c3e8568eb95e04d7f85e2e00e2b2dfa706d26f8a083c3ad2c89d06b2ec6",
+    "published_sha256": "93b04c3e8568eb95e04d7f85e2e00e2b2dfa706d26f8a083c3ad2c89d06b2ec6"
+  },
+  "velox/experimental/cudf/connectors/hive/EncodedScan.cpp": {
+    "tested_sha256": "9d6590c65ec1069650f8a912440092059d88dc9f06e7e867104c6a3a9677cc30",
+    "published_sha256": "217e58a5deb025650a17c1eec0af4b8842c273298093eeceea485e149bc8e193"
+  },
+  "velox/experimental/cudf/connectors/hive/EncodedScan.cu": {
+    "tested_sha256": "c85560bf49e8e49673d3d5dd96ac891c3948d5f9e7a0ac8300b57634059b339e",
+    "published_sha256": "f2b168a7b977fbeea376a7c279bc48ca623e57c891fee92d83f6a5bb2a684197"
+  },
+  "velox/experimental/cudf/connectors/hive/EncodedScan.h": {
+    "tested_sha256": "3b7650135ae38cdfc29a6e54955c182b60d500b84e637eaa9057fe325efb5a31",
+    "published_sha256": "799d8ad6b6b02f5405fdd76db2be44dbef7dcd0b444ccb6be7bb2417cce9bf48"
+  },
+  "velox/experimental/cudf/connectors/hive/EncodedScanAbi.h": {
+    "tested_sha256": "333f08b8a5efb82a4df98d07c87d447e4699505d28620b327e90ef3cb1c5cad1",
+    "published_sha256": "d82b14201853a22a62678040dab8da144342e20c1d0dbfae404ea029d91446c7"
+  },
+  "velox/experimental/cudf/connectors/hive/iceberg/CudfEqualityDeleteFileReader.cpp": {
+    "tested_sha256": "83e3c2e087fd4b907db5c1b01fbfe063f39678751a9d4ef183414a12452119cb",
+    "published_sha256": "83e3c2e087fd4b907db5c1b01fbfe063f39678751a9d4ef183414a12452119cb"
+  },
+  "velox/experimental/cudf/exec/CudfAggregation.cpp": {
+    "tested_sha256": "42eba1d954ce9b8b72f6e56d18a56dbf3b4f11497da0eca3cfc56ea3471aa31f",
+    "published_sha256": "42eba1d954ce9b8b72f6e56d18a56dbf3b4f11497da0eca3cfc56ea3471aa31f"
+  },
+  "velox/experimental/cudf/exec/CudfGroupby.cpp": {
+    "tested_sha256": "cbac25833fed8b4e9ad87fa7791591de0457ebea2afb6f0eeda607b23dac6028",
+    "published_sha256": "6b71d463f019f2d3f92c09d945f8273d43c03735efb29b662a5ea82182f83144"
+  },
+  "velox/experimental/cudf/exec/CudfHashJoin.cpp": {
+    "tested_sha256": "36b5b4c1f57abae5daa940b22cb0b2c5c0b7733db0d120e282685cc0e813455e",
+    "published_sha256": "36b5b4c1f57abae5daa940b22cb0b2c5c0b7733db0d120e282685cc0e813455e"
+  },
+  "velox/experimental/cudf/exec/CudfLimit.cpp": {
+    "tested_sha256": "41299cb239535b29821456ebafc6176a8c8ad591f65e962564125f20c2cabc03",
+    "published_sha256": "41299cb239535b29821456ebafc6176a8c8ad591f65e962564125f20c2cabc03"
+  },
+  "velox/experimental/cudf/exec/CudfLocalPartition.cpp": {
+    "tested_sha256": "6c65f38eaf29d329d34213805605f03a834690c86414483a4f6eef9d1dfcd5b7",
+    "published_sha256": "c28d88fb64a2bd8359bc0f0299adadfc0ab3879c79a27901803d1d34792c6f7f"
+  },
+  "velox/experimental/cudf/exec/CudfMarkDistinct.cpp": {
+    "tested_sha256": "eedf89df6a58abbd1a077cd0b6ac3d11ed2b0be7cc6645101d9b0c98fcf7674a",
+    "published_sha256": "432529e02c25bb5993fd68ada4de044203eba8989082dd1f2a5732b6ed3e1723"
+  },
+  "velox/experimental/cudf/exec/CudfReduce.cpp": {
+    "tested_sha256": "c4ff0ce2e80cee2b6c26338d5a1b097b1595718994c6b3c539f72bbcc53f37a8",
+    "published_sha256": "69b52507e4ff5eb72d77dca18d41059a40aced142c3b4ea483b7c9e10103de10"
+  },
+  "velox/experimental/cudf/exec/CudfRowNumber.cpp": {
+    "tested_sha256": "200bc737f645633a7ec3d3b2447046f376e15e6d0a923c3a9d2b1b9d5bfbb043",
+    "published_sha256": "c9f0de66ec258712aceb4ee35444f8ad8afce8a595bee50d204968be1f6295e8"
+  },
+  "velox/experimental/cudf/exec/CudfTopN.cpp": {
+    "tested_sha256": "340af55b5432707674e4b9dc39b1d0150e29ef2dc148b98f939091545fe2d6ce",
+    "published_sha256": "eb4ba695f2bb91fb6b9a2639031d416f098c0a81f1f5283382f69817fe5c7d2e"
+  },
+  "velox/experimental/cudf/exec/DecimalAggregationState.cpp": {
+    "tested_sha256": "faeb7e2e59e7ae610875ab9db9a22af6a29de065e8a387b6d09856b48e94b860",
+    "published_sha256": "b29c14c1bb259114c2ee9cc4fc49d694bef4e1583762c2ebf41952651bfc6feb"
+  },
+  "velox/experimental/cudf/exec/OperatorAdapters.cpp": {
+    "tested_sha256": "e86944c0602f0cca5262e97ae83693263bf244dd79392f86dc84b823291c0b7a",
+    "published_sha256": "3fada01817cbcea8e6bfcedacaf86eaf320450d3298c9e75fd278cb5dd4399b5"
+  },
+  "velox/experimental/cudf/expression/ExpressionEvaluator.cpp": {
+    "tested_sha256": "8400e61f384e9d6a159aaca9337a4cbe0085b2ee014c742985aad15aa3130277",
+    "published_sha256": "b8eb218ca939f406d1daea8f3d9b56436e9788764ca049e4fc69b4c361552d14"
+  },
+  "velox/experimental/cudf/tests/AstScanTest.cpp": {
+    "tested_sha256": "5318d6a035924022b810e08300195b5d77edd709f3584e4d9b7a47c1863c89d0",
+    "published_sha256": "f080058fd5a8df8f365d7b6ab08ed154aeb34b0c6ad8399c3bd84b145757f873"
+  },
+  "velox/experimental/cudf/tests/AstSumPrototype.cpp": {
+    "tested_sha256": "9744ef7e4679cfff8b97e9fe2b6280277b77569bf748661d2de19cf2483f49ff",
+    "published_sha256": "e47d19af1e42460a1bc4317c52a188fad32babafbea644a865836b643e8ad984"
+  },
+  "velox/experimental/cudf/tests/AstSumPrototype.h": {
+    "tested_sha256": "c7ef4717e0f14f23ce317810d48f4ddb48510fde96373986dbb9473e6920aec8",
+    "published_sha256": "31629dd6b678dc85d332b0533747b24518f697a654fa604ed228d7fc28762203"
+  },
+  "velox/experimental/cudf/tests/AstSumTest.cpp": {
+    "tested_sha256": "845658ede90644eb80edeb974b319c2dba33c50213bf5bf11b62131a6f8727f1",
+    "published_sha256": "e0233ff283cb6a0a5226020d71bab36ac6d6abda969e50fc414faaa4be7c63c0"
+  },
+  "velox/experimental/cudf/tests/CMakeLists.txt": {
+    "tested_sha256": "96ee61324b7663c601dd4462d55d88f92660e778e8fa15797b723720dd733b01",
+    "published_sha256": "e688f7c1f0d734885fe69800516c4c408b3d0eb9905a5e951be26a2876dcaea3"
+  }
+}

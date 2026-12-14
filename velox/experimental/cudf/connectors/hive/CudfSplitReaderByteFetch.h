@@ -20,9 +20,9 @@
 #include <cudf/io/text/byte_range_info.hpp>
 #include <cudf/utilities/span.hpp>
 
-#include <rmm/device_buffer.hpp>
 #include <rmm/resource_ref.hpp>
 
+#include <cuda/buffer>
 #include <cuda/stream>
 
 #include <future>
@@ -34,7 +34,7 @@ namespace facebook::velox::cudf_velox::connector::hive {
 // Owns device buffers and tracks reads filling them.
 struct ByteRangeFetch {
   // Device buffers for requested byte ranges.
-  std::vector<rmm::device_buffer> buffers;
+  std::vector<cuda::device_buffer<uint8_t>> buffers;
 
   // Device span per requested range. Valid after 'wait()'.
   std::vector<cudf::device_span<const uint8_t>> data;

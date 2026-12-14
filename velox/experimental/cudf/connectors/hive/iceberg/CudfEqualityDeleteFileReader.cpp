@@ -215,7 +215,7 @@ void CudfEqualityDeleteFileReader::buildHashJoin(cuda::stream_ref stream) {
       cudf::null_equality::EQUAL,
       0.5,
       stream,
-      get_temp_mr());
+      tempMrs());
 }
 
 void CudfEqualityDeleteFileReader::buildEqualityColumnIndices(

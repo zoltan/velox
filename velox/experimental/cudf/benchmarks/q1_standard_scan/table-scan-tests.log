@@ -1,0 +1,162 @@
+[==========] Running 66 tests from 2 test suites.
+[----------] Global test environment set-up.
+[----------] 58 tests from TableScanTest
+[ RUN      ] TableScanTest.ignoreMissingFilesPreservesReadErrors
+E20261212 14:36:50.179239 45398 Exceptions.h:55] Line: /velox/velox/experimental/cudf/tests/TableScanTest.cpp:476, Function:operator(), Expression:  Injected permission denied at open, Source: RUNTIME, ErrorCode: INVALID_STATE
+[       OK ] TableScanTest.ignoreMissingFilesPreservesReadErrors (262 ms)
+[ RUN      ] TableScanTest.ignoreMissingFilesPreservesCorruption
+E20261212 14:36:50.191828 45405 Exceptions.h:87] Line: /velox/velox/exec/Driver.cpp:80, Function:failOperatorCall, Expression:  Operator::getOutput failed for [operator: TableScan, plan node ID: 0]: CUDF failure at: /velox/_build/oss-release/_deps/cudf-src/cpp/src/io/parquet/io_utils/parquet_io_utils.cpp:136: Incorrect data source, Source: RUNTIME, ErrorCode: INVALID_STATE
+[       OK ] TableScanTest.ignoreMissingFilesPreservesCorruption (3 ms)
+[ RUN      ] TableScanTest.dataSourceFollowsQueryCudfEnabled
+[       OK ] TableScanTest.dataSourceFollowsQueryCudfEnabled (2 ms)
+[ RUN      ] TableScanTest.preloadSplits
+[       OK ] TableScanTest.preloadSplits (343 ms)
+[ RUN      ] TableScanTest.preloadingSplitClose
+[       OK ] TableScanTest.preloadingSplitClose (84 ms)
+[ RUN      ] TableScanTest.abandonPreloadedSplits
+[       OK ] TableScanTest.abandonPreloadedSplits (67 ms)
+[ RUN      ] TableScanTest.filterPrunesAllRowGroups
+[       OK ] TableScanTest.filterPrunesAllRowGroups (10 ms)
+[ RUN      ] TableScanTest.mixedCaseFileColumnNames
+[       OK ] TableScanTest.mixedCaseFileColumnNames (17 ms)
+[ RUN      ] TableScanTest.directBufferInputRawInputBytes
+[       OK ] TableScanTest.directBufferInputRawInputBytes (8 ms)
+[ RUN      ] TableScanTest.rawInputBytesFromSplitFileSize
+[       OK ] TableScanTest.rawInputBytesFromSplitFileSize (34 ms)
+[ RUN      ] TableScanTest.columnAliases
+[       OK ] TableScanTest.columnAliases (14 ms)
+[ RUN      ] TableScanTest.partitionedTable
+[       OK ] TableScanTest.partitionedTable (20773 ms)
+[ RUN      ] TableScanTest.partitionTimestampMixedWithFileTimestamp
+[       OK ] TableScanTest.partitionTimestampMixedWithFileTimestamp (60 ms)
+[ RUN      ] TableScanTest.partitionKeyFilter
+[       OK ] TableScanTest.partitionKeyFilter (201 ms)
+[ RUN      ] TableScanTest.partitionKeyRemainingFilter
+[       OK ] TableScanTest.partitionKeyRemainingFilter (3640 ms)
+[ RUN      ] TableScanTest.partitionedSplitSerde
+[       OK ] TableScanTest.partitionedSplitSerde (2 ms)
+[ RUN      ] TableScanTest.filterPushdown
+[       OK ] TableScanTest.filterPushdown (100 ms)
+[ RUN      ] TableScanTest.constantProjectionOverZeroColumnScan
+[       OK ] TableScanTest.constantProjectionOverZeroColumnScan (6 ms)
+[ RUN      ] TableScanTest.decimalFilterPushdown
+[       OK ] TableScanTest.decimalFilterPushdown (9 ms)
+[ RUN      ] TableScanTest.decimalStatsFilterIoPruning
+[       OK ] TableScanTest.decimalStatsFilterIoPruning (1079 ms)
+[ RUN      ] TableScanTest.doubleStatsFilterIoPruning
+[       OK ] TableScanTest.doubleStatsFilterIoPruning (666 ms)
+[ RUN      ] TableScanTest.timestampStatsFilterIoPruning
+[       OK ] TableScanTest.timestampStatsFilterIoPruning (1158 ms)
+[ RUN      ] TableScanTest.splitOffsetAndLength
+[       OK ] TableScanTest.splitOffsetAndLength (195 ms)
+[ RUN      ] TableScanTest.splitCarriesFileSize
+[       OK ] TableScanTest.splitCarriesFileSize (2 ms)
+[ RUN      ] TableScanTest.countStarNoProjectedColumns
+[       OK ] TableScanTest.countStarNoProjectedColumns (56 ms)
+[ RUN      ] TableScanTest.constantRemainingFilter
+[       OK ] TableScanTest.constantRemainingFilter (62 ms)
+[ RUN      ] TableScanTest.remainingFilterExtraction
+[       OK ] TableScanTest.remainingFilterExtraction (26 ms)
+[ RUN      ] TableScanTest.timestampRangeFilter
+[       OK ] TableScanTest.timestampRangeFilter (105 ms)
+[ RUN      ] TableScanTest.nestedTimestampConversionPreservesDate
+[       OK ] TableScanTest.nestedTimestampConversionPreservesDate (5 ms)
+[ RUN      ] TableScanTest.mixedFileTimestampUnits
+[       OK ] TableScanTest.mixedFileTimestampUnits (5 ms)
+[ RUN      ] TableScanTest.int96TimestampFilter
+[       OK ] TableScanTest.int96TimestampFilter (7 ms)
+[ RUN      ] TableScanTest.mixedDecimalTimestampFilter
+[       OK ] TableScanTest.mixedDecimalTimestampFilter (13 ms)
+[ RUN      ] TableScanTest.remainingFilterEligibility
+[       OK ] TableScanTest.remainingFilterEligibility (538 ms)
+[ RUN      ] TableScanTest.subfieldFilterEligibility
+[       OK ] TableScanTest.subfieldFilterEligibility (9 ms)
+[ RUN      ] TableScanTest.remainingFilterTimestampTimezoneEligibility
+[       OK ] TableScanTest.remainingFilterTimestampTimezoneEligibility (17 ms)
+[ RUN      ] TableScanTest.remainingFilterCastFromVarcharEligibility
+[       OK ] TableScanTest.remainingFilterCastFromVarcharEligibility (17 ms)
+[ RUN      ] TableScanTest.remainingFilterLegacyCastEligibility
+[       OK ] TableScanTest.remainingFilterLegacyCastEligibility (5005 ms)
+[ RUN      ] TableScanTest.remainingFilterCastTimestampToVarcharEligibility
+[       OK ] TableScanTest.remainingFilterCastTimestampToVarcharEligibility (8 ms)
+[ RUN      ] TableScanTest.cudfEnabledEligibility
+[       OK ] TableScanTest.cudfEnabledEligibility (539 ms)
+[ RUN      ] TableScanTest.queryScopedConnectorEligibility
+[       OK ] TableScanTest.queryScopedConnectorEligibility (3 ms)
+[ RUN      ] TableScanTest.queryConfigAloneDisablingCudf
+[       OK ] TableScanTest.queryConfigAloneDisablingCudf (5 ms)
+[ RUN      ] TableScanTest.decimalSubfieldFilter
+[       OK ] TableScanTest.decimalSubfieldFilter (8 ms)
+[ RUN      ] TableScanTest.mixedCaseDecimalFilterUsesSplitPhysicalType
+[       OK ] TableScanTest.mixedCaseDecimalFilterUsesSplitPhysicalType (8 ms)
+[ RUN      ] TableScanTest.decimalFilterUsesSplitPhysicalType
+E20261212 14:37:25.121759 46216 Exceptions.h:87] Line: /velox/velox/common/file/LocalFile.cpp:64, Function:openReadFile, Expression:  No such file or directory: /tmp/velox_test_Phw6ct.missing, Source: RUNTIME, ErrorCode: FILE_NOT_FOUND
+E20261212 14:37:25.125532 46216 Exceptions.h:87] Line: /velox/velox/common/file/LocalFile.cpp:64, Function:openReadFile, Expression:  No such file or directory: /tmp/velox_test_P35pj3.missing, Source: RUNTIME, ErrorCode: FILE_NOT_FOUND
+[       OK ] TableScanTest.decimalFilterUsesSplitPhysicalType (14 ms)
+[ RUN      ] TableScanTest.decimalFilterUsesSplitScale
+[       OK ] TableScanTest.decimalFilterUsesSplitScale (7 ms)
+[ RUN      ] TableScanTest.decimalFilterRejectsFileScaleAboveTableScale
+E20261212 14:37:25.140288 46249 Exceptions.h:87] Line: /velox/velox/experimental/cudf/connectors/hive/CudfHiveDataSource.cpp:185, Function:parquetDecimalTypes, Expression: decimalType->scale <= tableScale (4 vs. 2) Parquet decimal scale of 'c0' exceeds the table scale, Source: RUNTIME, ErrorCode: INVALID_STATE
+[       OK ] TableScanTest.decimalFilterRejectsFileScaleAboveTableScale (3 ms)
+[ RUN      ] TableScanTest.decimalFilterUsesRawIntegerStorage
+[       OK ] TableScanTest.decimalFilterUsesRawIntegerStorage (8 ms)
+[ RUN      ] TableScanTest.decimalFilterUsesAnnotatedIntegerStorage
+[       OK ] TableScanTest.decimalFilterUsesAnnotatedIntegerStorage (7 ms)
+[ RUN      ] TableScanTest.nullableDecimalFilterUsesSplitPhysicalType
+[       OK ] TableScanTest.nullableDecimalFilterUsesSplitPhysicalType (33 ms)
+[ RUN      ] TableScanTest.decimalRemainingFilter
+[       OK ] TableScanTest.decimalRemainingFilter (8 ms)
+[ RUN      ] TableScanTest.remainingFilterCastDateToVarchar
+[       OK ] TableScanTest.remainingFilterCastDateToVarchar (19 ms)
+[ RUN      ] TableScanTest.unsupportedScanColumnProjectedOut
+[       OK ] TableScanTest.unsupportedScanColumnProjectedOut (3 ms)
+[ RUN      ] TableScanTest.unsupportedScanOutputFallsBack
+[       OK ] TableScanTest.unsupportedScanOutputFallsBack (3 ms)
+[ RUN      ] TableScanTest.lowPrecisionDecimalScan
+[       OK ] TableScanTest.lowPrecisionDecimalScan (6 ms)
+[ RUN      ] TableScanTest.lowPrecisionDecimalScanNoCast
+[       OK ] TableScanTest.lowPrecisionDecimalScanNoCast (6 ms)
+[ RUN      ] TableScanTest.nestedDecimalScan
+[       OK ] TableScanTest.nestedDecimalScan (7 ms)
+[ RUN      ] TableScanTest.arrayDecimalScan
+[       OK ] TableScanTest.arrayDecimalScan (7 ms)
+[ RUN      ] TableScanTest.multiLevelNestedDecimalScan
+[       OK ] TableScanTest.multiLevelNestedDecimalScan (7 ms)
+[----------] 58 tests from TableScanTest (35335 ms total)
+
+[----------] 8 tests from TableScanTestParameterized
+[ RUN      ] TableScanTestParameterized.ignoreMissingFiles/FileDataSource
+E20261212 14:37:25.284298 46497 Exceptions.h:87] Line: /velox/velox/exec/Driver.cpp:80, Function:failOperatorCall, Expression:  Operator::getOutput failed for [operator: TableScan, plan node ID: 0]: Unable to open file. Linux system/library function call error at: /velox/_build/oss-release/_deps/kvikio-src/cpp/src/file_utils.cpp:160: No such file or directory, Source: RUNTIME, ErrorCode: INVALID_STATE
+[       OK ] TableScanTestParameterized.ignoreMissingFiles/FileDataSource (18 ms)
+[ RUN      ] TableScanTestParameterized.ignoreMissingFiles/BufferedInput
+E20261212 14:37:25.302733 46524 Exceptions.h:87] Line: /velox/velox/common/file/LocalFile.cpp:64, Function:openReadFile, Expression:  No such file or directory: /tmp/velox_test_NxagLF/missing.parquet, Source: RUNTIME, ErrorCode: FILE_NOT_FOUND
+E20261212 14:37:25.302927 46523 Exceptions.h:87] Line: /velox/velox/exec/Driver.cpp:80, Function:failOperatorCall, Expression:  Operator::getOutput failed for [operator: TableScan, plan node ID: 0]: Unable to open file. Linux system/library function call error at: /velox/_build/oss-release/_deps/kvikio-src/cpp/src/file_utils.cpp:160: No such file or directory, Source: RUNTIME, ErrorCode: INVALID_STATE
+E20261212 14:37:25.303351 46525 Exceptions.h:87] Line: /velox/velox/common/file/LocalFile.cpp:64, Function:openReadFile, Expression:  No such file or directory: /tmp/velox_test_NxagLF/missing.parquet, Source: RUNTIME, ErrorCode: FILE_NOT_FOUND
+E20261212 14:37:25.305378 46525 Exceptions.h:87] Line: /velox/velox/common/file/LocalFile.cpp:64, Function:openReadFile, Expression:  No such file or directory: /tmp/velox_test_NxagLF/missing.parquet, Source: RUNTIME, ErrorCode: FILE_NOT_FOUND
+E20261212 14:37:25.309005 46524 Exceptions.h:87] Line: /velox/velox/common/file/LocalFile.cpp:64, Function:openReadFile, Expression:  No such file or directory: /tmp/velox_test_NxagLF/missing.parquet, Source: RUNTIME, ErrorCode: FILE_NOT_FOUND
+E20261212 14:37:25.309059 46527 Exceptions.h:87] Line: /velox/velox/common/file/LocalFile.cpp:64, Function:openReadFile, Expression:  No such file or directory: /tmp/velox_test_NxagLF/missing.parquet, Source: RUNTIME, ErrorCode: FILE_NOT_FOUND
+[       OK ] TableScanTestParameterized.ignoreMissingFiles/BufferedInput (18 ms)
+[ RUN      ] TableScanTestParameterized.allColumns/FileDataSource
+[       OK ] TableScanTestParameterized.allColumns/FileDataSource (192 ms)
+[ RUN      ] TableScanTestParameterized.allColumns/BufferedInput
+[       OK ] TableScanTestParameterized.allColumns/BufferedInput (187 ms)
+[ RUN      ] TableScanTestParameterized.allColumnsWithRowGroupPasses/FileDataSource
+[       OK ] TableScanTestParameterized.allColumnsWithRowGroupPasses/FileDataSource (667 ms)
+[ RUN      ] TableScanTestParameterized.allColumnsWithRowGroupPasses/BufferedInput
+[       OK ] TableScanTestParameterized.allColumnsWithRowGroupPasses/BufferedInput (610 ms)
+[ RUN      ] TableScanTestParameterized.scanOnNonDefaultGpu/FileDataSource
+/velox/velox/experimental/cudf/tests/TableScanTest.cpp:1014: Skipped
+Requires two GPUs
+[  SKIPPED ] TableScanTestParameterized.scanOnNonDefaultGpu/FileDataSource (2 ms)
+[ RUN      ] TableScanTestParameterized.scanOnNonDefaultGpu/BufferedInput
+/velox/velox/experimental/cudf/tests/TableScanTest.cpp:1014: Skipped
+Requires two GPUs
+[  SKIPPED ] TableScanTestParameterized.scanOnNonDefaultGpu/BufferedInput (1 ms)
+[----------] 8 tests from TableScanTestParameterized (1699 ms total)
+
+[----------] Global test environment tear-down
+[==========] 66 tests from 2 test suites ran. (37077 ms total)
+[  PASSED  ] 64 tests.
+[  SKIPPED ] 2 tests, listed below:
+[  SKIPPED ] TableScanTestParameterized.scanOnNonDefaultGpu/FileDataSource
+[  SKIPPED ] TableScanTestParameterized.scanOnNonDefaultGpu/BufferedInput

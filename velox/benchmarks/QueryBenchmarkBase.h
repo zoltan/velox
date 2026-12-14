@@ -87,6 +87,11 @@ class QueryBenchmarkBase {
   virtual std::shared_ptr<config::ConfigBase> makeConnectorProperties();
 
  protected:
+  virtual core::PlanNodePtr preparePlan(
+      const core::PlanNodePtr& plan,
+      const std::unordered_map<std::string, std::string>& effectiveConfigs) {
+    return plan;
+  }
   // Returns a builder that runs the query with its splits and configs. A
   // builder runs once, so each run needs a new one.
   exec::test::AssertQueryBuilder makeQuery(

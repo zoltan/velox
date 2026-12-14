@@ -14,6 +14,7 @@
 
 add_library(
   velox_cudf_hive_connector
+  CudfAggregateTableHandle.cpp
   BufferedInputDataSource.cpp
   CudfHiveConfig.cpp
   CudfHiveConnector.cpp
@@ -36,3 +37,35 @@ if(VELOX_ENABLE_ABFS)
 endif()
 
 add_subdirectory(iceberg)
+
+if(VELOX_CUDF_BUILD_AST_SUM_PROTOTYPE)
+  add_library(velox_encoded_decoder OBJECT EncodedScan.cu)
+  set_target_properties(
+    velox_encoded_decoder
+    PROPERTIES CUDA_FATBIN_COMPILATION ON CUDA_STANDARD 20 CUDA_ARCHITECTURES OFF
+  )
+  target_include_directories(velox_encoded_decoder PRIVATE ${CUDF_SOURCE_DIR}/src)
+  target_compile_options(
+    velox_encoded_decoder
+    PRIVATE --generate-code=arch=compute_75,code=lto_75 --fmad=false --expt-extended-lambda
+  )
+  target_link_libraries(velox_encoded_decoder PRIVATE cudf::cudf)
+  add_custom_target(
+    velox_encoded_fragment
+    COMMAND
+      ${CMAKE_COMMAND} -E copy $<TARGET_OBJECTS:velox_encoded_decoder>
+      ${CMAKE_CURRENT_BINARY_DIR}/encoded_decoder.fatbin
+    DEPENDS velox_encoded_decoder
+    COMMAND_EXPAND_LISTS
+  )
+  target_sources(velox_cudf_hive_connector PRIVATE CudfScanAggregation.cpp EncodedScan.cpp)
+  add_dependencies(velox_cudf_hive_connector velox_encoded_fragment)
+  target_compile_definitions(
+    velox_cudf_hive_connector
+    PRIVATE
+      VELOX_CUDF_AST_SUM_PROTOTYPE
+      VELOX_ENCODED_DECODER_FATBIN="${CMAKE_CURRENT_BINARY_DIR}/encoded_decoder.fatbin"
+  )
+  target_link_libraries(velox_cudf_hive_connector PRIVATE rtcx::rtcx)
+  target_include_directories(velox_cudf_hive_connector PRIVATE ${CUDF_SOURCE_DIR}/src)
+endif()

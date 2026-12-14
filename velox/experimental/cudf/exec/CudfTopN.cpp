@@ -101,10 +101,12 @@ CudfVectorPtr CudfTopN::mergeTopK(
   // Ensure input-stream deallocations don't race with merge stream.
   streamsWaitForStream(*cudaEvent_, inputStreams, stream);
   // slice it
-  auto topk =
-      cudf::split(
-          mergedTable->view(), {std::min(k, mergedTable->num_rows())}, stream)
-          .front();
+  auto topk = cudf::split(
+                  mergedTable->view(),
+                  {std::min(k, mergedTable->num_rows())},
+                  stream,
+                  tempMrs())
+                  .front();
   auto const size = topk.num_rows();
   return std::make_shared<CudfVector>(
       topNBatches[0]->pool(),
@@ -123,7 +125,8 @@ std::unique_ptr<cudf::table> CudfTopN::getTopK(
   auto const indices = cudf::stable_sorted_order(
       keys, columnOrder_, nullOrder_, stream, withTempMr(mr));
   auto const kIndices =
-      cudf::split(indices->view(), {std::min(k, indices->size())}, stream)
+      cudf::split(
+          indices->view(), {std::min(k, indices->size())}, stream, tempMrs())
           .front();
   return cudf::gather(
       values,

@@ -302,7 +302,7 @@ void CudfHashJoinBuild::buildAndPublish(std::vector<CudfVectorPtr> inputs) {
                               tbls[i]->view().select(buildKeyIndices),
                               cudf::null_equality::UNEQUAL,
                               stream,
-                              get_temp_mr())
+                              tempMrs())
                         : nullptr);
     if (buildHashJoin) {
       VELOX_CHECK_NOT_NULL(hashObjects.back());
@@ -1367,7 +1367,7 @@ CudfHashJoinProbe::leftSemiFilterJoin(
           rightTableView.select(rightKeyIndices_),
           cudf::null_equality::UNEQUAL,
           stream,
-          get_temp_mr());
+          tempMrs());
       leftJoinIndices = filter_join.semi_join(
           leftTableView.select(leftKeyIndices_), stream, tempMrs());
     }
@@ -1916,7 +1916,7 @@ CudfHashJoinProbe::rightSemiFilterJoin(
         leftTableView.select(leftKeyIndices_),
         cudf::null_equality::UNEQUAL,
         stream,
-        get_temp_mr());
+        tempMrs());
     rightJoinIndices = filter_join.semi_join(
         rightTableView.select(rightKeyIndices_), stream, tempMrs());
   }
@@ -1996,7 +1996,7 @@ std::vector<CudfHashJoinProbe::JoinOutput> CudfHashJoinProbe::antiJoin(
           rightTableView.select(rightKeyIndices_),
           cudf::null_equality::UNEQUAL,
           stream,
-          get_temp_mr());
+          tempMrs());
       leftJoinIndices = filter_join.anti_join(
           leftTableView.select(leftKeyIndices_), stream, tempMrs());
     }

@@ -1,3 +1,4 @@
+#include "velox/experimental/cudf/connectors/hive/CudfEncodedConsumer.h"
 /*
  * Copyright (c) Facebook, Inc. and its affiliates.
  *
@@ -455,6 +456,14 @@ std::optional<std::string> CudfHiveDataSource::cannotReadReason(
     const RowTypePtr& outputType,
     const ConnectorTableHandlePtr& tableHandle,
     const ConnectorQueryCtx& connectorQueryCtx) {
+  const auto resolved = resolveCudfScan(outputType, tableHandle);
+  if (resolved.aggregate) {
+#ifndef VELOX_CUDF_AST_SUM_PROTOTYPE
+    return "cuDF scan aggregation backend is not built";
+#endif
+    return cannotReadReason(
+        resolved.rawType, resolved.rawTable, connectorQueryCtx);
+  }
   if (!cudfIsEnabledForCatalog(connectorQueryCtx)) {
     return fmt::format(
         "cuDF is disabled by the session properties of the catalog being read, or by the process-wide default: {}",
@@ -711,7 +720,7 @@ CudfHiveDataSource::CudfHiveDataSource(
 }
 
 std::unique_ptr<CudfSplitReader> CudfHiveDataSource::createCudfSplitReader() {
-  return std::make_unique<CudfSplitReader>(
+  auto reader = std::make_unique<CudfSplitReader>(
       split_,
       tableHandle_,
       readerOutputType_,
@@ -723,6 +732,9 @@ std::unique_ptr<CudfSplitReader> CudfHiveDataSource::createCudfSplitReader() {
       ioStatistics_,
       ioStats_,
       subfieldFilterAst_);
+  reader->setConsumerOwnsFilter(
+      aggregateHandle_ && aggregateHandle_->spec.filterHandle);
+  return reader;
 }
 
 void CudfHiveDataSource::convertSplit(std::shared_ptr<ConnectorSplit> split) {
@@ -774,6 +786,7 @@ void CudfHiveDataSource::convertSplit(std::shared_ptr<ConnectorSplit> split) {
 
 void CudfHiveDataSource::addSplit(std::shared_ptr<ConnectorSplit> split) {
   ensureCudaContextForThread();
+  resetAggregateSplit();
   // Virtual method for class-specific conversion of the split
   convertSplit(split);
   partitionKeyScalars_.clear();
@@ -898,6 +911,8 @@ void CudfHiveDataSource::setFromDataSource(std::unique_ptr<DataSource> source) {
   ensureCudaContextForThread();
   auto* preparedSource = checkedPointerCast<CudfHiveDataSource>(source.get());
 
+  resetAggregateSplit();
+  VELOX_CHECK_NULL(preparedSource->aggregate_);
   split_ = std::move(preparedSource->split_);
   splitSkipped_ = preparedSource->splitSkipped_;
   runtimeStats_.skippedSplits += preparedSource->runtimeStats_.skippedSplits;
@@ -950,22 +965,47 @@ std::optional<RowVectorPtr> CudfHiveDataSource::next(
     velox::ContinueFuture& /* future */) {
   VELOX_CHECK_NOT_NULL(split_, "No split present. Call addSplit() first.");
   if (splitSkipped_) {
+    return finishAggregateSplit();
+  }
+  if (aggregateHandle_ &&
+      aggregateSplitState_ != AggregateSplitState::kReading) {
+    aggregateSplitState_ = AggregateSplitState::kDone;
     return nullptr;
   }
   VELOX_CHECK_NOT_NULL(cudfSplitReader_, "No split to process.");
   if (remainingFilterRejectsAllRows_ or cudfSplitReader_->emptySplit()) {
     cudfSplitReader_->resetSplit();
-    return nullptr;
+    return finishAggregateSplit();
   }
   ensureCudaContextForThread();
+  if (aggregateHandle_ && !aggregate_) {
+    aggregate_ = makeScanAggregation(
+        pool_,
+        aggregateHandle_->outputType,
+        aggregateHandle_->spec,
+        [this](const std::string& name, RuntimeCounter value) {
+          addAggregateStat(name, value);
+        });
+  }
+  if (aggregate_)
+    cudfSplitReader_->setEncodedConsumer(aggregate_->encodedConsumer());
   auto chunkOpt = cudfSplitReader_->next(size);
   if (!chunkOpt.has_value()) {
     cudfSplitReader_->resetSplit();
-    return nullptr;
+    return finishAggregateSplit();
   }
+  completedRows_ += chunkOpt->rawRows;
   auto nRows = chunkOpt.value().numRows;
   auto cudfTable = std::move(chunkOpt.value().table);
   auto stream = cudfSplitReader_->stream();
+
+  if (chunkOpt->partialStateType) {
+    VELOX_CHECK(partitionKeyNames_.empty() && !optimizedRemainingFilter_);
+    VELOX_CHECK_NOT_NULL(aggregate_);
+    addAggregateStat("astScanEncodedBatches", RuntimeCounter(1));
+    aggregate_->consumeEncoded(std::move(cudfTable), nRows, stream);
+    return aggregationProgress();
+  }
 
   if (!partitionKeyNames_.empty()) {
     // The partition key columns follow the read columns, the layout the
@@ -1078,16 +1118,53 @@ std::optional<RowVectorPtr> CudfHiveDataSource::next(
 
   VELOX_CHECK_NOT_NULL(output, "Cudf to Velox conversion yielded a nullptr");
 
-  completedRows_ += output->size();
-
   // TODO: Update `completedBytes_` here instead of in `addSplit()`
 
+  if (aggregate_) {
+    addAggregateStat("astScanDecodedBatches", RuntimeCounter(1));
+    aggregate_->consume(std::move(output));
+    return aggregationProgress();
+  }
   return output;
+}
+
+void CudfHiveDataSource::resetAggregateSplit() {
+  if (!aggregateHandle_)
+    return;
+  VELOX_CHECK(
+      aggregateSplitState_ == AggregateSplitState::kIdle ||
+          aggregateSplitState_ == AggregateSplitState::kDone,
+      "Previous aggregate split has not been drained");
+  if (aggregate_)
+    aggregate_->resetSplit();
+  aggregateSplitState_ = AggregateSplitState::kReading;
+}
+RowVectorPtr CudfHiveDataSource::aggregationProgress() {
+  // TableScan discards empty vectors before any GPU/CPU adapter sees them.
+  addAggregateStat("astScanProgressBatches", RuntimeCounter(1));
+  return BaseVector::create<RowVector>(aggregateHandle_->outputType, 0, pool_);
+}
+RowVectorPtr CudfHiveDataSource::finishAggregateSplit() {
+  if (!aggregateHandle_ ||
+      aggregateSplitState_ != AggregateSplitState::kReading)
+    return nullptr;
+  addAggregateStat("astScanFinishedSplits", RuntimeCounter(1));
+  auto output = aggregate_ ? aggregate_->finish() : nullptr;
+  aggregateSplitState_ =
+      output ? AggregateSplitState::kAwaitingEOF : AggregateSplitState::kDone;
+  return output;
+}
+void CudfHiveDataSource::addAggregateStat(
+    const std::string& name,
+    RuntimeCounter value) {
+  auto [it, inserted] = aggregateStats_.try_emplace(name, value.unit);
+  it->second.addValue(value.value);
 }
 
 std::unordered_map<std::string, RuntimeMetric>
 CudfHiveDataSource::getRuntimeStats() {
   auto result = runtimeStats_.toRuntimeMetricMap();
+  result.insert(aggregateStats_.begin(), aggregateStats_.end());
   io::addIoStatsToRuntimeStats(*ioStatistics_, "", result);
   if (const auto it = result.find(std::string(io::kStorageReadBytes));
       it != result.end()) {

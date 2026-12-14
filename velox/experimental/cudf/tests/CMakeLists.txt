@@ -15,6 +15,8 @@
 # Common libraries shared by most cudf tests.
 set(CUDF_TEST_DEFAULT_LIBS velox_cudf_exec velox_exec velox_exec_test_lib velox_test_util)
 
+option(VELOX_CUDF_BUILD_AST_SUM_PROTOTYPE "Build the private AST/UDF reduction experiment" OFF)
+
 # Where every cudf test executable should be placed. This keeps all
 # velox_cudf_* test binaries co-located even when their CMakeLists.txt
 # lives under a subdirectory (e.g. iceberg/) added via add_subdirectory().
@@ -51,6 +53,24 @@ function(velox_add_cudf_test)
   set_tests_properties(${ARG_NAME} PROPERTIES LABELS cuda_driver TIMEOUT ${ARG_TIMEOUT})
   target_link_libraries(${ARG_NAME} ${ARG_LIBS} gtest gtest_main gmock)
 endfunction()
+
+if(VELOX_CUDF_BUILD_AST_SUM_PROTOTYPE)
+  add_library(velox_cudf_ast_sum_prototype AstSumPrototype.cpp)
+  target_link_libraries(
+    velox_cudf_ast_sum_prototype
+    PUBLIC velox_cudf_exec velox_cudf_hive_connector
+  )
+  velox_add_cudf_test(
+    NAME velox_cudf_ast_sum_test
+    SOURCES Main.cpp AstSumTest.cpp AstScanTest.cpp
+    LIBS
+      ${CUDF_TEST_DEFAULT_LIBS}
+      velox_cudf_ast_sum_prototype
+      velox_cudf_exec_test_lib
+      velox_cudf_hive_connector
+      velox_dwio_parquet_writer
+  )
+endif()
 
 if(VELOX_ENABLE_ABFS)
   velox_add_cudf_test(

@@ -43,9 +43,25 @@ std::unique_ptr<DataSource> CudfHiveConnector::createDataSource(
   // TODO (dm): Make this ^^^ happen
   // Problem: this information is in split, not table handle
 
-  if (CudfHiveDataSource::cannotReadReason(
-          outputType, tableHandle, *connectorQueryCtx)
-          .has_value()) {
+  const auto resolved = resolveCudfScan(outputType, tableHandle);
+  const auto reason = CudfHiveDataSource::cannotReadReason(
+      outputType, tableHandle, *connectorQueryCtx);
+  if (resolved.aggregate) {
+    VELOX_USER_CHECK(
+        !reason, "Cannot execute aggregate scan: {}", reason.value_or(""));
+    resolved.aggregate->validateOutput(outputType, columnHandles);
+    auto result = std::make_unique<CudfHiveDataSource>(
+        resolved.rawType,
+        resolved.rawTable,
+        resolved.aggregate->rawAssignments,
+        &fileHandleFactory_,
+        ioExecutor_,
+        connectorQueryCtx,
+        cudfHiveConfig_);
+    result->setAggregation(resolved.aggregate);
+    return result;
+  }
+  if (reason) {
     return std::make_unique<::facebook::velox::connector::hive::HiveDataSource>(
         outputType,
         tableHandle,
@@ -55,7 +71,6 @@ std::unique_ptr<DataSource> CudfHiveConnector::createDataSource(
         connectorQueryCtx,
         hiveConfig_);
   }
-
   return std::make_unique<CudfHiveDataSource>(
       outputType,
       tableHandle,

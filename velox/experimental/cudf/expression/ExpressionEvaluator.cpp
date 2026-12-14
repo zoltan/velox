@@ -3737,7 +3737,7 @@ std::unique_ptr<cudf::column> FunctionExpression::makeStructChildColumn(
           VELOX_CHECK_LT(static_cast<size_t>(childIndex), value.num_children());
           auto const childView =
               cudf::structs_column_view(value).get_sliced_child(
-                  childIndex, stream);
+                  childIndex, stream, tempMrs());
           auto child =
               std::make_unique<cudf::column>(childView, stream, withTempMr(mr));
           mergeNullSourceNullsIntoResult(*child, value, stream, mr);
@@ -3898,8 +3898,8 @@ ColumnOrView FunctionExpression::eval(
     for (size_t i = 1; i < path->size(); ++i) {
       const auto& row = current->asRow();
       auto idx = row.getChildIdx(path->at(i));
-      columnView =
-          cudf::structs_column_view(columnView).get_sliced_child(idx, stream);
+      columnView = cudf::structs_column_view(columnView)
+                       .get_sliced_child(idx, stream, tempMrs());
       current = row.childAt(idx);
     }
     return columnView;

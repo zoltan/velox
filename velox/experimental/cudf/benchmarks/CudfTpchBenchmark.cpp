@@ -23,6 +23,34 @@
 #include "velox/experimental/cudf/expression/PrestoFunctions.h"
 #include "velox/experimental/cudf/tests/utils/CudfHiveConnectorTestBase.h"
 
+#ifdef VELOX_CUDF_AST_SUM_PROTOTYPE
+#include "velox/experimental/cudf/tests/AstSumPrototype.h"
+DEFINE_bool(
+    cudf_encoded_scan_prototype,
+    false,
+    "Fuse Parquet value decoding and AST partial aggregation");
+DEFINE_bool(
+    cudf_ast_filter_prototype,
+    false,
+    "Evaluate supported scan predicates inside partial reduction");
+DEFINE_bool(
+    cudf_ast_scan_prototype,
+    false,
+    "Push partial aggregation into the standard TableScan connector");
+DEFINE_uint32(
+    cudf_row_group_batch_size,
+    0,
+    "Prototype non-chunked scan: maximum row groups per batch; zero uses chunking");
+DEFINE_bool(
+    cudf_dictionary_output,
+    false,
+    "Prototype scan: return string columns as DICTIONARY32");
+DEFINE_bool(
+    cudf_ast_aggregate_prototype,
+    false,
+    "Fuse Q1 projections and partial aggregation using the experimental AST/UDF adapter");
+#endif
+
 #include "velox/connectors/ConnectorRegistry.h"
 #include "velox/connectors/hive/HiveConnector.h"
 #include "velox/exec/tests/utils/HiveConnectorTestBase.h"
@@ -113,6 +141,12 @@ void CudfTpchBenchmark::initialize() {
     cudfHiveConfigurationValues
         [cudf_velox::connector::hive::CudfHiveConfig::kSerializeIoRequests] =
             std::to_string(FLAGS_cudf_hive_serialize_io_requests);
+#ifdef VELOX_CUDF_AST_SUM_PROTOTYPE
+    cudfHiveConfigurationValues["cudf.test.row_group_batch_size"] =
+        std::to_string(FLAGS_cudf_row_group_batch_size);
+    cudfHiveConfigurationValues["cudf.test.dictionary_output"] =
+        std::to_string(FLAGS_cudf_dictionary_output);
+#endif
     auto cudfHiveProperties = std::make_shared<const config::ConfigBase>(
         std::move(cudfHiveConfigurationValues));
 
@@ -126,6 +160,18 @@ void CudfTpchBenchmark::initialize() {
   }
 
   cudf_velox::registerCudf();
+#ifdef VELOX_CUDF_AST_SUM_PROTOTYPE
+  if (FLAGS_cudf_ast_aggregate_prototype) {
+    cudf_velox::test::registerAstSumPrototype();
+    queryConfigs_[cudf_velox::test::kAstSumPrototype] = "true";
+    queryConfigs_[cudf_velox::test::kEncodedScanPrototype] =
+        std::to_string(FLAGS_cudf_encoded_scan_prototype);
+    queryConfigs_[cudf_velox::test::kAstFilterPrototype] =
+        std::to_string(FLAGS_cudf_ast_filter_prototype);
+    queryConfigs_[cudf_velox::test::kAstScanPrototype] =
+        std::to_string(FLAGS_cudf_ast_scan_prototype);
+  }
+#endif
   cudf_velox::registerPrestoFunctions(
       cudf_velox::CudfConfig::getInstance().functionNamePrefix);
 
@@ -157,6 +203,17 @@ CudfTpchBenchmark::makeConnectorProperties() {
       CudfHiveCfg::kSerializeIoRequests,
       std::to_string(FLAGS_cudf_hive_serialize_io_requests));
   cfg->set(CudfHiveCfg::kAllowMismatchedCudfHiveSchemas, "true");
+#ifdef VELOX_CUDF_AST_SUM_PROTOTYPE
+  VELOX_CHECK(
+      !FLAGS_cudf_dictionary_output || FLAGS_cudf_ast_aggregate_prototype,
+      "Dictionary output requires the AST aggregate prototype");
+  cfg->set(
+      "cudf.test.row_group_batch_size",
+      std::to_string(FLAGS_cudf_row_group_batch_size));
+  cfg->set(
+      "cudf.test.dictionary_output",
+      std::to_string(FLAGS_cudf_dictionary_output));
+#endif
 
   return cfg;
 }
@@ -185,6 +242,11 @@ CudfTpchBenchmark::listSplits(
 }
 
 void CudfTpchBenchmark::shutdown() {
+#ifdef VELOX_CUDF_AST_SUM_PROTOTYPE
+  if (FLAGS_cudf_ast_aggregate_prototype) {
+    cudf_velox::test::unregisterAstSumPrototype();
+  }
+#endif
   cudf_velox::unregisterCudf();
   TpchBenchmark::shutdown();
 }
@@ -196,4 +258,20 @@ int main(int argc, char** argv) {
   folly::Init init{&argc, &argv, false};
   benchmark = std::make_unique<CudfTpchBenchmark>();
   tpchBenchmarkMain();
+}
+
+core::PlanNodePtr CudfTpchBenchmark::preparePlan(
+    const core::PlanNodePtr& plan,
+    const std::unordered_map<std::string, std::string>& effectiveConfigs) {
+#ifdef VELOX_CUDF_AST_SUM_PROTOTYPE
+  // This benchmark uses the global connector registry. The reusable lowerer
+  // receives a QueryCtx so embeddings can supply query-scoped overrides.
+  auto ctx = core::QueryCtx::Builder()
+                 .queryConfig(core::QueryConfig(effectiveConfigs))
+                 .build();
+  auto pool = ctx->pool()->addLeafChild("cudf-scan-lowering");
+  return cudf_velox::test::lowerAstScan(plan, *ctx, pool.get());
+#else
+  return plan;
+#endif
 }

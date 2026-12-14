@@ -1,0 +1,80 @@
+{
+  "correct": true,
+  "max_relative_error": 2.16071866350914e-16,
+  "repeats": 2,
+  "result_rows": 6,
+  "query_results": [
+    {
+      "l_returnflag": "A",
+      "l_linestatus": "F",
+      "sum_qty": 64208,
+      "sum_base_price": 105145.42000000001,
+      "sum_disc_price": 99898.85140000001,
+      "sum_charge": 103900.131646,
+      "avg_qty": 25.022603273577552,
+      "avg_price": 40.976391270459864,
+      "avg_disc": 0.049906469212782543,
+      "count_order": 2566
+    },
+    {
+      "l_returnflag": "A",
+      "l_linestatus": "O",
+      "sum_qty": 78136,
+      "sum_base_price": 134256.64,
+      "sum_disc_price": 127545.52080000001,
+      "sum_charge": 132646.0651,
+      "avg_qty": 25.434895833333332,
+      "avg_price": 43.70333333333334,
+      "avg_disc": 0.04997395833333334,
+      "count_order": 3072
+    },
+    {
+      "l_returnflag": "N",
+      "l_linestatus": "F",
+      "sum_qty": 77664,
+      "sum_base_price": 166006.86,
+      "sum_disc_price": 157708.11179999998,
+      "sum_charge": 164027.02881400002,
+      "avg_qty": 25.23196881091618,
+      "avg_price": 53.93335282651071,
+      "avg_disc": 0.05001299545159194,
+      "count_order": 3078
+    },
+    {
+      "l_returnflag": "N",
+      "l_linestatus": "O",
+      "sum_qty": 52768,
+      "sum_base_price": 97995.04000000001,
+      "sum_disc_price": 93086.66600000001,
+      "sum_charge": 96797.22200800001,
+      "avg_qty": 25.565891472868216,
+      "avg_price": 47.47821705426357,
+      "avg_disc": 0.05000968992248062,
+      "count_order": 2064
+    },
+    {
+      "l_returnflag": "R",
+      "l_linestatus": "F",
+      "sum_qty": 39134,
+      "sum_base_price": 68155.86,
+      "sum_disc_price": 64750.907,
+      "sum_charge": 67347.57039000001,
+      "avg_qty": 25.280361757105943,
+      "avg_price": 44.028333333333336,
+      "avg_disc": 0.05002583979328165,
+      "count_order": 1548
+    },
+    {
+      "l_returnflag": "R",
+      "l_linestatus": "O",
+      "sum_qty": 39056,
+      "sum_base_price": 82867.19999999998,
+      "sum_disc_price": 78721.3368,
+      "sum_charge": 81866.52615399999,
+      "avg_qty": 25.427083333333332,
+      "avg_price": 53.94999999999999,
+      "avg_disc": 0.05002604166666667,
+      "count_order": 1536
+    }
+  ]
+}

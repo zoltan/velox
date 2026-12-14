@@ -21,14 +21,21 @@
 #include "velox/common/base/Exceptions.h"
 
 #include <folly/Executor.h>
+#include <gflags/gflags.h>
 
 #include <algorithm>
+#include <chrono>
 #include <functional>
 #include <future>
 #include <memory>
 #include <mutex>
 #include <utility>
 #include <vector>
+
+DEFINE_bool(
+    cudf_buffered_input_stats,
+    false,
+    "Record buffered payload H2D bytes, host-read wall time and copy-call wall time.");
 
 namespace facebook::velox::cudf_velox::connector::hive {
 
@@ -107,14 +114,41 @@ std::future<size_t> BufferedInputDataSource::device_read_async(
   VELOX_CHECK(input_->executor() != nullptr, "IO executor is not initialized");
   return submitDeviceRead(
       input_->executor(), [this, offset, size, dst, stream]() {
+        const auto hostStart = std::chrono::steady_clock::now();
         auto hostBuffer = host_read(offset, size);
         ensureCudaContextForThread();
+        const auto copyStart = std::chrono::steady_clock::now();
         CUDF_CUDA_TRY(cudaMemcpyAsync(
             dst,
             hostBuffer->data(),
             hostBuffer->size(),
             cudaMemcpyDefault,
             stream.get()));
+        const auto copyEnd = std::chrono::steady_clock::now();
+        if (FLAGS_cudf_buffered_input_stats) {
+          if (auto* stats = input_->getInputStream()->fileIoContext().ioStats) {
+            stats->addCounter(
+                "cudfBufferedInputH2DBytes",
+                RuntimeCounter(
+                    hostBuffer->size(), RuntimeCounter::Unit::kBytes));
+            stats->addCounter(
+                "cudfBufferedInputHostReadNanos",
+                RuntimeCounter(
+                    std::chrono::duration_cast<std::chrono::nanoseconds>(
+                        copyStart - hostStart)
+                        .count(),
+                    RuntimeCounter::Unit::kNanos));
+            // CPU call duration, not CUDA-event time. No synchronization is
+            // added.
+            stats->addCounter(
+                "cudfBufferedInputCopyCallNanos",
+                RuntimeCounter(
+                    std::chrono::duration_cast<std::chrono::nanoseconds>(
+                        copyEnd - copyStart)
+                        .count(),
+                    RuntimeCounter::Unit::kNanos));
+          }
+        }
         return hostBuffer->size();
       });
 }
