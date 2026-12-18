@@ -47,10 +47,11 @@ void* operator new(std::size_t size) {
   }
   throw std::bad_alloc{};
 }
-void operator delete(void* pointer) noexcept {
+// Keep GCC from pairing a caller's new with the inlined free in this test.
+[[gnu::noinline]] void operator delete(void* pointer) noexcept {
   std::free(pointer);
 }
-void operator delete(void* pointer, std::size_t) noexcept {
+[[gnu::noinline]] void operator delete(void* pointer, std::size_t) noexcept {
   std::free(pointer);
 }
 

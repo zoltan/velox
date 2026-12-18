@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "velox/experimental/cudf/connectors/hive/CudfDecodedColumnCache.h"
 #include "velox/experimental/cudf/connectors/hive/CudfHiveConfig.h"
 #include "velox/experimental/cudf/connectors/hive/CudfHiveConnectorSplit.h"
 #include "velox/experimental/cudf/connectors/hive/CudfSplitReaderByteFetch.h"
@@ -98,6 +99,12 @@ class CudfSplitReader : public NvtxHelper {
   /// while the split is being read.
   void setPushdownFilter(const cudf::ast::expression* filter);
 
+  /// Only the leading output columns are needed after subfield filtering.
+  /// Include all columns needed for subsequent residual predicates.
+  void setDecodedFilterProjection(
+      size_t outputCount,
+      const common::SubfieldFilters& filters);
+
   /// Install owning resource handles before preparing the split. These remain
   /// valid when a preloaded reader is adopted and its original source dies.
   void setMemoryResources(
@@ -113,6 +120,17 @@ class CudfSplitReader : public NvtxHelper {
   /// ignored.
   bool emptySplit() const {
     return emptySplit_;
+  }
+
+  struct DecodedCacheStats {
+    uint64_t hits{0};
+    uint64_t misses{0};
+    uint64_t decodeCalls{0};
+    uint64_t dictionaryFilters{0};
+  };
+
+  const DecodedCacheStats& decodedCacheStats() const {
+    return decodedCacheStats_;
   }
 
   /// A table chunk and its row count
@@ -143,6 +161,11 @@ class CudfSplitReader : public NvtxHelper {
   virtual void resetSplit();
 
  protected:
+  // Readers with delete semantics must opt out.
+  virtual bool supportsDecodedColumnCache() const {
+    return true;
+  }
+
   // Returns the connector config the reader was built with.
   const CudfHiveConfig& cudfHiveConfig() const {
     return *cudfHiveConfig_;
@@ -282,6 +305,29 @@ class CudfSplitReader : public NvtxHelper {
     ByteRangeFetch fetch;
   };
 
+  using Cache = CudfDecodedColumnCache;
+  struct DecodedPass {
+    // Absolute source row ranges in the same order as the decoded rows.
+    std::vector<std::pair<int64_t, int64_t>> runs;
+    std::shared_ptr<Cache::PendingRead> pending;
+    std::vector<size_t> hitIndices;
+    std::vector<size_t> missingIndices;
+  };
+
+  bool shouldUseDecodedColumnCache() const;
+  Cache::FileKey decodedFileKey() const;
+  Cache::ColumnKey decodedColumnKey(size_t index) const;
+  void prepareDecodedPass();
+  TableChunk readDecodedPass();
+  cudf::io::parquet_reader_options baseParquetOptions() const;
+
+  struct DecodedFilter;
+  std::unique_ptr<DecodedFilter> decodedFilter_;
+  Cache::MetadataPtr decodedMetadata_;
+  std::unique_ptr<DecodedPass> decodedPass_;
+  DecodedCacheStats decodedCacheStats_;
+  int deviceId_{0};
+
   // Setup the cuDF reader options
   void setupReaderOptions();
 
@@ -291,6 +337,9 @@ class CudfSplitReader : public NvtxHelper {
   // Return the row groups to read, grouped into passes bounded by the pass
   // read limit. Empty when the split has no row groups left after pruning.
   RowGroupPasses selectRowGroupPasses();
+
+  // Wait on the decoder stream and borrow views from the active batch.
+  std::vector<cudf::device_span<const uint8_t>> columnChunkViews();
 
   // Wait for the column chunks of the current pass, fetching them first if
   // that has not started yet, and set up its chunked read.

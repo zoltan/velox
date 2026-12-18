@@ -70,6 +70,10 @@ class CudfIcebergSplitReader : public CudfSplitReader {
       const common::SubfieldFilters* subfieldFilters);
 
  protected:
+  bool supportsDecodedColumnCache() const override {
+    return false;
+  }
+
   // Sets up delete file readers and column projection after base state reset.
   void prepareSplitInternal(dwio::common::RuntimeStats& runtimeStats) override;
 

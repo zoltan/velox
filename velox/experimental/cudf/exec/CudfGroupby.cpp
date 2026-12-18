@@ -1313,15 +1313,14 @@ struct GroupbyArrayAggAggregator final : GroupbyAggregator {
           cudf::data_type{cudf::type_id::STRUCT},
           input.size(),
           nullptr,
-          reinterpret_cast<const cudf::bitmask_type*>(maskedRowNulls_->data()),
+          maskedRowNulls_->data(),
           nullCount,
           0,
           {input});
     }
     if (input.nullable()) {
       const std::vector<const cudf::bitmask_type*> masks{
-          reinterpret_cast<const cudf::bitmask_type*>(maskedRowNulls_->data()),
-          input.null_mask()};
+          maskedRowNulls_->data(), input.null_mask()};
       const std::vector<cudf::size_type> beginBits{0, 0};
       auto [combined, combinedNullCount] = cudf::bitmask_and(
           masks,
@@ -1330,14 +1329,15 @@ struct GroupbyArrayAggAggregator final : GroupbyAggregator {
           stream,
           cudf::memory_resources{get_temp_mr(), get_temp_mr()});
       maskedRowNulls_ =
-          std::make_unique<cuda::device_buffer<std::byte>>(std::move(combined));
+          std::make_unique<cuda::device_buffer<cudf::bitmask_type>>(
+              std::move(combined));
       nullCount = combinedNullCount;
     }
     return cudf::column_view(
         input.type(),
         input.size(),
         input.head<void>(),
-        reinterpret_cast<const cudf::bitmask_type*>(maskedRowNulls_->data()),
+        maskedRowNulls_->data(),
         nullCount,
         0,
         std::vector<cudf::column_view>(input.child_begin(), input.child_end()));
@@ -1377,7 +1377,7 @@ struct GroupbyArrayAggAggregator final : GroupbyAggregator {
   // releaseInput().
   std::unique_ptr<cudf::column> purgedInput_;
   // Keeps the null mask of nullMaskedRows() alive until releaseInput().
-  std::unique_ptr<cuda::device_buffer<std::byte>> maskedRowNulls_;
+  std::unique_ptr<cuda::device_buffer<cudf::bitmask_type>> maskedRowNulls_;
 };
 
 std::unique_ptr<GroupbyAggregator> createGroupbyAggregator(

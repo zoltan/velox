@@ -16,23 +16,12 @@
 
 #pragma once
 
-// Include this header AFTER all cudf headers in .cpp files under
-// velox/experimental/cudf/ to detect accidental use of cudf default arguments
-// for stream and mr parameters at compile time.
-//
-// cudf public APIs declare defaults like:
-//   cuda::stream_ref stream = cudf::get_default_stream(),
-//   rmm::device_async_resource_ref mr = cudf::get_current_device_resource_ref()
-//
-// When a call site omits stream or mr, the compiler generates a call to these
-// default getter functions. The __attribute__((error)) redeclarations below
-// cause a hard compile error for any such generated call. The noinline
-// attribute prevents the inline body of get_current_device_resource_ref() from
-// being substituted, ensuring the call (and thus the error) survives.
-//
-// For intentional explicit usage where you want the current device memory
-// resource, use get_temp_mr(). It calls the underlying RMM
-// function directly, bypassing the error-attributed cudf wrapper.
+// Reject accidental use of cuDF's default stream at compile time.
+// The cuDF 26.12 memory_resources constructor calls
+// get_current_device_resource_ref() for temporary allocations even with an
+// explicit output resource. Rejecting that getter would reject valid calls.
+// Pass both resources when they differ. ScopedCudfMemoryResources routes
+// implicit temporaries to the active query.
 
 #include "velox/experimental/cudf/CudfDefaultStreamOverload.h"
 
@@ -46,11 +35,6 @@ namespace cudf {
 __attribute__((
     error("cudf default stream argument used. Pass stream explicitly."),
     noinline)) cuda::stream_ref const get_default_stream();
-
-__attribute__((
-    error("cudf default memory resource argument used. Pass mr explicitly."),
-    noinline)) rmm::device_async_resource_ref
-get_current_device_resource_ref();
 
 #endif
 

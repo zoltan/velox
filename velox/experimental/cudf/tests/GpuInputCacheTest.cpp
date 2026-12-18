@@ -118,6 +118,34 @@ TEST_F(GpuInputCacheTest, abortedCacheReleasesIdleAndBypassesAdmission) {
   EXPECT_EQ(cache->pool()->usedBytes(), 0);
 }
 
+TEST_F(GpuInputCacheTest, evictsOldestIdleEntryAcrossShards) {
+  auto cache = GpuInputCache::create(
+      createCudfCustomMemoryResource(16L << 20, true),
+      createMemoryResource("cuda", 0));
+  rmm::cuda_stream stream;
+  // Limit each eviction to one byte. Refresh every other key in reverse
+  // order to distinguish recency from insertion order and shard traversal.
+  const auto fill = [](void*) {};
+  for (int i = 0; i < 64; ++i) {
+    ASSERT_TRUE(cache->getOrFill(std::to_string(i), 1, stream.value(), fill));
+  }
+  for (int i = 62; i >= 0; i -= 2) {
+    ASSERT_TRUE(cache->get(std::to_string(i), stream.value()));
+  }
+  auto pinned = cache->get("1", stream.value());
+  ASSERT_TRUE(pinned);
+  for (int i = 3; i < 64; i += 2) {
+    EXPECT_EQ(cache->evict(1), 1);
+    EXPECT_FALSE(cache->get(std::to_string(i), stream.value()));
+  }
+  pinned.reset();
+  for (int i = 62; i >= 0; i -= 2) {
+    EXPECT_EQ(cache->evict(1), 1);
+    EXPECT_FALSE(cache->get(std::to_string(i), stream.value()));
+  }
+  EXPECT_TRUE(cache->get("1", stream.value()));
+}
+
 TEST_F(GpuInputCacheTest, admissionReplacesOnlyIdleEntries) {
   auto resource = createCudfCustomMemoryResource(16L << 20, true);
   auto upstream = createMemoryResource("cuda", 0);

@@ -19,6 +19,8 @@
 #include "velox/benchmarks/tpch/TpchBenchmark.h"
 #include "velox/common/base/Exceptions.h"
 
+#include <folly/executors/CPUThreadPoolExecutor.h>
+
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -40,7 +42,15 @@ class CudfTpchBenchmark : public TpchBenchmark {
       int32_t numSplitsPerFile,
       const facebook::velox::exec::test::TpchPlan& plan) override;
 
+  void runMain(std::ostream& out, facebook::velox::RunStats& runStats) override;
+
   void shutdown() override;
+
+ private:
+  void prepareCursorParameters(
+      facebook::velox::exec::CursorParameters& params) override;
+
+  std::unique_ptr<folly::CPUThreadPoolExecutor> queryExecutor_;
 };
 
 namespace facebook::velox::cudf_velox {

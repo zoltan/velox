@@ -20,6 +20,8 @@
 
 #include <folly/ScopeGuard.h>
 
+#include <algorithm>
+
 namespace facebook::velox::cudf_velox {
 
 GpuInputCache::Lock::Lock(GpuInputCache& cache, Shard& shard)
@@ -252,13 +254,29 @@ uint64_t GpuInputCache::evict(uint64_t target) {
   // succeeds. No allocation is needed to detach or restore a victim.
   Queue victims;
   uint64_t bytes = 0;
-  const auto first = cursor_.fetch_add(1) % kShards;
+  // Merge the heads of the idle lists, holding only one shard lock at a
+  // time. Later releases go to the back with a newer sequence number. The
+  // cutoff keeps reclamation bounded even if readers continuously re-pin.
+  const auto cutoff = nextIdleOrder_.load(std::memory_order_relaxed);
+  const auto oldest = [cutoff](const Shard& shard) {
+    return shard.idle.empty() ? cutoff : shard.idle.front()->idleOrder;
+  };
   try {
-    for (size_t i = 0; i < kShards && (!target || bytes < target); ++i) {
-      auto& shard = shards_[(first + i) % kShards];
-      Lock lock(*this, shard);
+    std::array<uint64_t, kShards> heads;
+    for (size_t i = 0; i < kShards; ++i) {
+      Lock lock(*this, shards_[i]);
+      heads[i] = oldest(shards_[i]);
       ++shardsVisited_;
-      while (!shard.idle.empty() && (!target || bytes < target)) {
+    }
+    while (!target || bytes < target) {
+      const auto head = std::min_element(heads.begin(), heads.end());
+      if (*head >= cutoff) {
+        break;
+      }
+      auto& shard = shards_[head - heads.begin()];
+      Lock lock(*this, shard);
+      // A lookup or competing eviction may have removed our candidate.
+      if (oldest(shard) == *head) {
         const auto& entry = shard.idle.front();
         VELOX_CHECK_EQ(entry->pins, 0);
         VELOX_CHECK(entry->state == State::Ready);
@@ -269,6 +287,7 @@ uint64_t GpuInputCache::evict(uint64_t target) {
         victims.splice(victims.end(), shard.idle, shard.idle.begin());
         ++inspected_;
       }
+      *head = oldest(shard);
     }
     const auto waitStart = now();
     for (const auto& entry : victims) {
@@ -326,6 +345,7 @@ uint64_t GpuInputCache::evict(uint64_t target) {
       entry->state = State::Ready;
       pendingFree_ -= entry->bytes;
       eligible_ += entry->bytes;
+      entry->idleOrder = nextIdleOrder_.fetch_add(1, std::memory_order_relaxed);
       shard.idle.splice(shard.idle.end(), victims, victims.begin());
     }
     throw;
@@ -610,6 +630,7 @@ void GpuInputCache::release(
     // A failed acquisition can unwind while the creator removes a failed fill.
     // That entry no longer has a queue node to return to the idle list.
     if (--entry->pins == 0 && entry->state != State::Failed) {
+      entry->idleOrder = nextIdleOrder_.fetch_add(1, std::memory_order_relaxed);
       shard.idle.splice(shard.idle.end(), shard.pinned, entry->position);
       eligible_ += entry->bytes;
     }

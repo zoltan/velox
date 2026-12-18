@@ -96,6 +96,12 @@ class CudfHiveConfig {
   static constexpr const char* kSerializeIoRequestsSession =
       "cudf.hive.serialize_io_requests";
 
+  /// Cache unfiltered top-level columns of immutable Parquet files.
+  static constexpr const char* kExperimentalDecodedColumnCacheEnabled =
+      "cudf.hive.experimental-decoded-column-cache-enabled";
+  static constexpr const char* kExperimentalDecodedColumnCacheEnabledSession =
+      "cudf.hive.experimental_decoded_column_cache_enabled";
+
   // Writer config options
 
   /// Whether new data can be inserted into a CudfHive file
@@ -168,6 +174,10 @@ class CudfHiveConfig {
 
   bool serializeIoRequests() const;
   bool serializeIoRequestsSession(const config::ConfigBase* session) const;
+
+  bool experimentalDecodedColumnCacheEnabled() const;
+  bool experimentalDecodedColumnCacheEnabledSession(
+      const config::ConfigBase* session) const;
 
   bool immutableFiles() const;
 

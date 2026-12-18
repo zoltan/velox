@@ -87,7 +87,8 @@ class GpuInputCache : public std::enable_shared_from_this<GpuInputCache> {
   LeasePtr get(const std::string& key, cudaStream_t stream) {
     return access(key, 0, stream, nullptr);
   }
-  /// Free at least target bytes when available; zero visits all idle entries.
+  /// Free idle entries across shards in least-recently-released order.
+  /// Stop at target bytes when available. Zero visits all idle entries.
   /// Wait for recorded consumers outside metadata locks. Return bytes freed.
   uint64_t evict(uint64_t target);
   /// Return cumulative counters and current live/eligible bytes.
@@ -120,6 +121,8 @@ class GpuInputCache : public std::enable_shared_from_this<GpuInputCache> {
     std::shared_ptr<const void> sourceIdentity;
     uint64_t bytes{0};
     uint64_t pins{1};
+    // Assigned under the shard lock at final lease release.
+    uint64_t idleOrder{0};
     void* data{nullptr};
     cudaEvent_t ready{};
     State state{State::Filling};
@@ -206,7 +209,7 @@ class GpuInputCache : public std::enable_shared_from_this<GpuInputCache> {
   std::atomic<uint64_t> admitted_{0};
   std::atomic<uint64_t> admissionFailures_{0};
   std::atomic<uint64_t> fillErrors_{0};
-  std::atomic<uint64_t> cursor_{0};
+  std::atomic<uint64_t> nextIdleOrder_{0};
   std::atomic<uint64_t> eligible_{0};
   std::atomic<uint64_t> pendingFree_{0};
   std::atomic<uint64_t> hits_{0};

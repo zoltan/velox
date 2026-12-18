@@ -15,6 +15,7 @@
  */
 
 #include "velox/experimental/cudf/CudfConfig.h"
+#include "velox/experimental/cudf/connectors/hive/CudfDecodedColumnCache.h"
 #include "velox/experimental/cudf/connectors/hive/CudfHiveConfig.h"
 #include "velox/experimental/cudf/connectors/hive/CudfHiveConnector.h"
 #include "velox/experimental/cudf/connectors/hive/CudfHiveConnectorSplit.h"
@@ -62,6 +63,7 @@
 #include <folly/synchronization/Baton.h>
 #include <folly/synchronization/Latch.h>
 
+#include <filesystem>
 #include <functional>
 
 using namespace facebook::velox;
@@ -1618,6 +1620,168 @@ TEST_F(TableScanTest, partitionedSplitSerde) {
   EXPECT_EQ(copy->filePath, split->filePath);
   EXPECT_EQ(copy->infoColumns, split->infoColumns);
   EXPECT_EQ(copy->partitionKeys, split->partitionKeys);
+}
+
+TEST_F(TableScanTest, filteredDecodedCacheHitNeedsNoFile) {
+  using Cache =
+      facebook::velox::cudf_velox::connector::hive::CudfDecodedColumnCache;
+  using Config = facebook::velox::cudf_velox::connector::hive::CudfHiveConfig;
+  auto& cache = Cache::instance();
+  cache.clearForTesting();
+  SCOPE_EXIT {
+    cache.clearForTesting();
+  };
+  auto rowType = ROW({"c0", "c1"}, {BIGINT(), VARCHAR()});
+  auto vector = makeRowVector(
+      {"c0", "c1"},
+      {makeFlatVector<int64_t>(
+           100, folly::identity, [](auto row) { return row % 11 == 0; }),
+       makeFlatVector<StringView>(
+           100,
+           [](auto row) {
+             return row % 2 ? StringView("air") : StringView("rail");
+           },
+           [](auto row) { return row % 7 == 0; })});
+  auto filePath = TempFilePath::create();
+  writeToFile(filePath->getPath(), {vector});
+  createDuckDbTable({vector});
+
+  auto configure = [&](bool immutable, int chunkLimit, int passLimit) {
+    auto config = std::unordered_map<std::string, std::string>{
+        {Config::kExperimentalDecodedColumnCacheEnabled, "true"},
+        {Config::kImmutableFiles, immutable ? "true" : "false"},
+        {Config::kMaxChunkReadLimit, std::to_string(chunkLimit)},
+        {Config::kMaxPassReadLimit, std::to_string(passLimit)}};
+    resetCudfHiveConnector(
+        std::make_shared<config::ConfigBase>(std::move(config)));
+  };
+
+  auto subfieldFilters =
+      common::test::SubfieldFiltersBuilder()
+          .add("c0", std::make_unique<common::BigintRange>(25, 74, false))
+          .build();
+  auto tableHandle = makeTableHandle(
+      "parquet_table", rowType, std::move(subfieldFilters), nullptr);
+  auto assignments =
+      facebook::velox::exec::test::HiveConnectorTestBase::allRegularColumns(
+          rowType);
+  auto plan = PlanBuilder(pool_.get())
+                  .startTableScan()
+                  .outputType(ROW({"c1"}, {VARCHAR()}))
+                  .tableHandle(tableHandle)
+                  .assignments(assignments)
+                  .endTableScan()
+                  .planNode();
+  const auto sql = "SELECT c1 FROM tmp WHERE c0 BETWEEN 25 AND 74";
+
+  // All three ineligible configurations must take the ordinary reader path.
+  configure(false, 0, 0);
+  assertQuery(plan, {filePath}, sql);
+  configure(true, 1 << 20, 0);
+  assertQuery(plan, {filePath}, sql);
+  configure(true, 0, 1 << 20);
+  assertQuery(plan, {filePath}, sql);
+  EXPECT_EQ(cache.stats().pinnedBytes, 0);
+
+  configure(true, 0, 0);
+  assertQuery(plan, {filePath}, sql);
+  EXPECT_GT(cache.stats().pinnedBytes, 0);
+  EXPECT_EQ(cache.stats().restoreCalls, 0);
+  auto hotSplits = makeCudfHiveConnectorSplits({filePath});
+
+  // A filtered hot hit must restore the unfiltered decoded columns, apply the
+  // subfield filter, and project away the filter-only column without reopening
+  // the Parquet file.
+  ASSERT_TRUE(std::filesystem::remove(filePath->getPath()));
+  assertQuery(plan, hotSplits.front(), sql);
+  EXPECT_EQ(cache.stats().restoreCalls, 2);
+}
+
+TEST_F(TableScanTest, cachedDictionaryFilters) {
+  using Cache =
+      facebook::velox::cudf_velox::connector::hive::CudfDecodedColumnCache;
+  using Config = facebook::velox::cudf_velox::connector::hive::CudfHiveConfig;
+  auto& cache = Cache::instance();
+  cache.clearForTesting();
+  SCOPE_EXIT {
+    cache.clearForTesting();
+  };
+  resetCudfHiveConnector(std::make_shared<config::ConfigBase>(
+      std::unordered_map<std::string, std::string>{
+          {Config::kExperimentalDecodedColumnCacheEnabled, "true"},
+          {Config::kImmutableFiles, "true"}}));
+
+  auto input = makeRowVector(
+      {"id", "mode", "region"},
+      {makeFlatVector<int64_t>(256, folly::identity),
+       makeFlatVector<StringView>(
+           256,
+           [](auto row) {
+             return row % 2 ? StringView("air") : StringView("rail");
+           }),
+       makeFlatVector<StringView>(
+           256,
+           [](auto row) {
+             return row % 3 ? StringView("west") : StringView("east");
+           },
+           [](auto row) { return row % 7 == 0; })});
+  auto file = TempFilePath::create();
+  writeToFile(file->getPath(), input);
+  createDuckDbTable({input});
+  auto run = [&](std::string mode, bool projectMode = false) {
+    auto filters = common::test::SubfieldFiltersBuilder()
+                       .add(
+                           "mode",
+                           std::make_unique<common::BytesValues>(
+                               std::vector<std::string>{mode}, false))
+                       .add(
+                           "region",
+                           std::make_unique<common::BytesValues>(
+                               std::vector<std::string>{"east"}, true))
+                       .build();
+    if (projectMode) {
+      filters.emplace(
+          common::Subfield("id"),
+          std::make_unique<common::BigintRange>(30, 70, false));
+    }
+    auto plan =
+        PlanBuilder(pool_.get())
+            .startTableScan()
+            .outputType(
+                projectMode ? ROW({"mode"}, {VARCHAR()})
+                            : ROW({"id"}, {BIGINT()}))
+            .tableHandle(makeTableHandle(
+                "parquet_table", input->rowType(), std::move(filters)))
+            .assignments(facebook::velox::exec::test::HiveConnectorTestBase::
+                             allRegularColumns(input->rowType()))
+            .endTableScan()
+            .planNode();
+    return assertQuery(
+        plan,
+        {file},
+        fmt::format(
+            "SELECT {} FROM tmp WHERE mode = '{}' AND (region = 'east' OR region IS NULL){}",
+            projectMode ? "mode" : "id",
+            mode,
+            projectMode ? " AND id BETWEEN 30 AND 70" : ""));
+  };
+
+  auto cold = run("rail");
+  EXPECT_EQ(getTableScanRuntimeStat(cold, "decodedColumnCacheMisses"), 3);
+  // Both columns contain repeated strings. Only the null-free dictionary
+  // can use raw indices. The other predicate must keep the null rows.
+  auto warm = run("air");
+  EXPECT_EQ(getTableScanRuntimeStat(warm, "decodedColumnCacheHits"), 3);
+  EXPECT_EQ(
+      getTableScanRuntimeStat(warm, "decodedColumnCacheDictionaryFilters"), 1);
+
+  // Combine a numeric range with both string predicates. Only selected
+  // dictionary indices should be expanded into the output string column.
+  auto projected = run("rail", true);
+  EXPECT_EQ(getTableScanRuntimeStat(projected, "decodedColumnCacheHits"), 3);
+  EXPECT_EQ(
+      getTableScanRuntimeStat(projected, "decodedColumnCacheDictionaryFilters"),
+      1);
 }
 
 TEST_F(TableScanTest, filterPushdown) {

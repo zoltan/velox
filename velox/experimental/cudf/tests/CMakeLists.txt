@@ -259,7 +259,7 @@ velox_add_cudf_test(
 velox_add_cudf_test(
   NAME velox_cudf_null_mask_test
   SOURCES Main.cpp NullMaskTest.cpp
-  LIBS velox_cudf_expression cudf::cudf Folly::folly
+  LIBS velox_cudf_expression velox_cudf_memory cudf::cudf Folly::folly
 )
 
 velox_add_cudf_test(
@@ -409,7 +409,7 @@ velox_add_cudf_test(
 velox_add_cudf_test(
   NAME velox_cudf_gpu_input_cache_exception_test
   SOURCES Main.cpp GpuInputCacheExceptionTest.cpp
-  LIBS ${CUDF_TEST_DEFAULT_LIBS} ${CMAKE_DL_LIBS}
+  LIBS CUDA::cudart ${CUDF_TEST_DEFAULT_LIBS} ${CMAKE_DL_LIBS}
 )
 
 velox_add_cudf_test(

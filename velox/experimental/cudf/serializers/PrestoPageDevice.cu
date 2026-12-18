@@ -413,9 +413,7 @@ void batchedDeviceCopy(
   const auto sizes = cuda::make_transform_iterator(
       deviceTasks.data(), cuda::std::mem_fn(&CopyTask::size));
   const auto count = static_cast<int64_t>(tasks.size());
-  // cudf::detail::batched_memcpy_async takes its scratch from
-  // cudf::get_current_device_resource_ref(), which CudfNoDefaults.h rejects
-  // in this tree, so cub is called directly with the same scratch resource.
+  // Pass the scratch resource explicitly to CUB.
   CUDF_CUDA_TRY(
       cub::DeviceMemcpy::Batched(srcs, dsts, sizes, count, cubEnv(stream, mr)));
   CUDF_CHECK_CUDA(stream.get());

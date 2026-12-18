@@ -1,9 +1,10 @@
 # Elastic encoded-input cache
 
-The GPU cache retains immutable file byte ranges above OSS `AsyncDataCache`.
-It shares a custom memory resource and arbitrator with query operators. Eviction
-releases GPU storage; reconstruction reads through the existing host cache. It
-does not spill operator state or introduce a second host cache implementation.
+The GPU cache retains immutable input above OSS `AsyncDataCache` and shares
+a memory resource and arbitrator with query operators. Ordinary scans retain
+Parquet byte ranges. Eligible decoded column scans retain the compressed cuDF
+payload instead. Cache reclamation releases idle GPU input. Operator state
+spilling requires separate support.
 
 ## Enablement
 
@@ -28,12 +29,70 @@ refused admission also uses that path. A file generation lease prevents reuse of
 its numeric identity while GPU bytes are retained. The byte coordinates and
 Parquet decoder padding form the remaining key contract.
 
-Each device lease pins its entry and records CUDA completion before unpinning.
-An entry is eligible only after its last lease is released. Eviction detaches
-idle entries under one of 16 shard locks, waits for recorded consumers outside
-metadata locks, and then frees the allocations. Allocator calls share a separate
-mutex. Concurrent eviction visits idle entries only; it does not scan pinned
-entries. Cache fills use spare capacity and do not spill or abort query state.
+### Compressed column residency
+
+The cuDF Hive connector can cache decoded columns for immutable Parquet
+files. Set `parquet.immutable-files=true` and
+`cudf.hive.experimental-decoded-column-cache-enabled=true` on the connector.
+The latter defaults to false and has a session override,
+`cudf.hive.experimental_decoded_column_cache_enabled`. Keep the chunk and
+pass limits at zero. Iceberg scans, nested columns and row-index reads
+continue through the ordinary reader.
+
+The reader uses the existing Hive `TableScan`. It prunes row groups for
+each split, restores covered column ranges, and decodes the remaining
+columns together. It packs unfiltered data with cuDF's `prepare_pack`
+and `pack_into` using automatic compression. Applying predicates after
+restoration lets later queries reuse the same columns with other filters.
+
+The standalone TPC-H plans use double literals. Prepare immutable Parquet
+input with decimal columns converted to doubles as described in the
+[benchmark instructions](../benchmarks/README.md#data). To run Q6 three
+times with a shared 28 GiB GPU budget, use the following command.
+
+```sh
+./velox_cudf_tpch_benchmark --data_path=/path/to/tpch/sf100 --data_format=parquet \
+  --run_query_verbose=6 --num_drivers=1 --num_repeats=3 --include_custom_stats \
+  --gpu_input_cache --gpu_capacity_bytes=30064771072 --cache_gb=40 \
+  --cudf_decoded_column_cache
+```
+
+The benchmark sets both Hive properties for `--cudf_decoded_column_cache`.
+Omit that flag to cache ordinary Parquet byte ranges. Omit
+`--gpu_input_cache` to restore packed columns from pinned host memory.
+
+The Hive split reader suppresses device admission of raw ranges for eligible
+packed scans. Each immutable packed chunk has a process-unique GPU key. The
+host index maps file identity, column, reader options and row ranges to
+chunks. It retains the cuDF metadata and the pinned backing payload. After
+`pack_into`, the cache copies the actual compressed bytes from the device
+scratch buffer into a right-sized device entry. The scratch allocation uses
+cuDF's worst-case size and can be substantially larger than the payload.
+
+The pinned payload pool is separate from the host `AsyncDataCache`. It
+grows on demand up to 70 GiB by default. Set a different limit with
+`CudfDecodedColumnCache::configureMaxPinnedBytes` before first use. The
+backing copies live for the process lifetime. Ranges that cannot be
+admitted are read from Parquet again on the next miss.
+
+With GPU caching enabled, prepared splits retain host references.
+At unpack time the reader leases each payload on the consumer stream and
+passes its device address directly to `materialize`. A miss refills from
+the pinned backing copy.
+If cache admission fails, a query temporary holds the upload. Both paths
+count toward `h2d_bytes` in the benchmark's cumulative `Packed cache` output.
+`restored_bytes` includes resident hits. These counters exclude Parquet reads,
+cuDF metadata and unrelated operator transfers.
+
+### Reclamation
+
+Each lease records CUDA completion before releasing its pin. The last lease
+release appends the entry to its shard's idle list with a new sequence number.
+Eviction compares the oldest idle entries across all 16 shards, rechecks each
+candidate under one shard lock and skips entries in use. A cutoff at the
+start of each eviction bounds the work under concurrent access. The cache
+waits for consumer completion outside the shard locks before freeing storage.
+Cache fills use spare capacity and never spill or abort query state.
 
 Logical capacity pressure uses SharedArbitrator's discardable-first policy.
 An operator allocation that encounters a physical RMM allocation failure can
@@ -131,8 +190,9 @@ cache deployment must include that fix until the dependency pin contains it.
 This is a device-resident reuse layer above OSS `AsyncDataCache`. Device input
 needs contiguous allocations and CUDA stream completion to govern reclamation.
 The host cache keeps its own statistics, TTL and SSD policy. Evicting a GPU entry
-only releases its device allocation; the existing BufferedInput path reconstructs
-it from host cache or storage. The cache does not implement operator spilling.
+only releases its device allocation. BufferedInput reconstructs file ranges
+from host cache or storage. The packed column cache uses its pinned backup.
+Operator spilling is independent of both paths.
 The memory library depends on `velox_exec` for driver suspension hooks; it sits
 below cuDF readers and operators, not below all of Velox execution.
 

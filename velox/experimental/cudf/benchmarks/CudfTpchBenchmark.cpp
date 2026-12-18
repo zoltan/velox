@@ -16,9 +16,13 @@
 
 #include "velox/experimental/cudf/CudfConfig.h"
 #include "velox/experimental/cudf/benchmarks/CudfTpchBenchmark.h"
+#include "velox/experimental/cudf/connectors/hive/CudfDecodedColumnCache.h"
 #include "velox/experimental/cudf/connectors/hive/CudfHiveConfig.h"
 #include "velox/experimental/cudf/connectors/hive/CudfHiveTableHandle.h"
 #include "velox/experimental/cudf/exec/CudfConversion.h"
+#include "velox/experimental/cudf/exec/CudfMemoryArbitration.h"
+#include "velox/experimental/cudf/exec/GpuInputCache.h"
+#include "velox/experimental/cudf/exec/GpuInputCacheRegistry.h"
 #include "velox/experimental/cudf/exec/ToCudf.h"
 #include "velox/experimental/cudf/expression/PrestoFunctions.h"
 #include "velox/experimental/cudf/tests/utils/CudfHiveConnectorTestBase.h"
@@ -28,6 +32,7 @@
 #include "velox/exec/tests/utils/HiveConnectorTestBase.h"
 
 #include <experimental/cudf/connectors/hive/CudfHiveConnector.h>
+#include <folly/system/HardwareConcurrency.h>
 
 DECLARE_int64(max_coalesced_bytes);
 DECLARE_string(max_coalesced_distance_bytes);
@@ -59,6 +64,21 @@ DEFINE_uint64(
     1UL << 30,
     "Maximum buffered bytes per local exchange before applying backpressure.");
 
+DEFINE_int64(
+    gpu_capacity_bytes,
+    0,
+    "Shared GPU budget for queries and cached input. Zero disables accounting.");
+
+DEFINE_bool(
+    gpu_input_cache,
+    false,
+    "Cache input on the GPU. Requires --cache_gb and --gpu_capacity_bytes.");
+
+DEFINE_bool(
+    cudf_decoded_column_cache,
+    false,
+    "Cache packed columns of immutable Parquet files in the cuDF Hive reader.");
+
 DEFINE_bool(velox_cudf_table_scan, true, "Enable cuDF table scan");
 DEFINE_bool(
     cudf_hive_use_buffered_input,
@@ -87,45 +107,44 @@ void CudfTpchBenchmark::initialize() {
         cudf_velox::loadPropertiesFile(FLAGS_cudf_properties));
   }
 
+  VELOX_USER_CHECK(
+      !FLAGS_cudf_decoded_column_cache ||
+          (FLAGS_velox_cudf_table_scan && FLAGS_cudf_chunk_read_limit == 0 &&
+           FLAGS_cudf_pass_read_limit == 0),
+      "Decoded column caching requires cuDF Hive scans with zero chunk and pass limits");
   TpchBenchmark::initialize();
+  VELOX_USER_CHECK_GE(FLAGS_gpu_capacity_bytes, 0);
+  VELOX_USER_CHECK(
+      !FLAGS_gpu_input_cache ||
+          (FLAGS_gpu_capacity_bytes > 0 && cache_ &&
+           FLAGS_velox_cudf_table_scan && FLAGS_cudf_hive_use_buffered_input),
+      "GPU input caching requires --gpu_capacity_bytes, --cache_gb and buffered cuDF Hive scans");
+  if (FLAGS_gpu_capacity_bytes > 0) {
+    cudf_velox::CudfConfig::getInstance().gpuInputCacheEnabled =
+        FLAGS_gpu_input_cache;
+    cudf_velox::registerCudfMemoryResource(FLAGS_gpu_capacity_bytes);
+    queryExecutor_ = std::make_unique<folly::CPUThreadPoolExecutor>(
+        folly::available_concurrency());
+  }
 
   if (FLAGS_velox_cudf_table_scan) {
     connector::ConnectorRegistry::global().erase(
         facebook::velox::exec::test::kHiveConnectorId);
 
-    auto cudfHiveConfigurationValues =
-        std::unordered_map<std::string, std::string>();
-    cudfHiveConfigurationValues
-        [cudf_velox::connector::hive::CudfHiveConfig::kMaxChunkReadLimit] =
-            std::to_string(FLAGS_cudf_chunk_read_limit);
-    cudfHiveConfigurationValues
-        [cudf_velox::connector::hive::CudfHiveConfig::kMaxPassReadLimit] =
-            std::to_string(FLAGS_cudf_pass_read_limit);
-    cudfHiveConfigurationValues[cudf_velox::connector::hive::CudfHiveConfig::
-                                    kAllowMismatchedCudfHiveSchemas] =
-        std::to_string(true);
-    cudfHiveConfigurationValues
-        [cudf_velox::connector::hive::CudfHiveConfig::kUseBufferedInput] =
-            std::to_string(FLAGS_cudf_hive_use_buffered_input);
-    cudfHiveConfigurationValues
-        [cudf_velox::connector::hive::CudfHiveConfig::kPreloadColumnChunks] =
-            std::to_string(FLAGS_cudf_hive_preload_column_chunks);
-    cudfHiveConfigurationValues
-        [cudf_velox::connector::hive::CudfHiveConfig::kSerializeIoRequests] =
-            std::to_string(FLAGS_cudf_hive_serialize_io_requests);
-    auto cudfHiveProperties = std::make_shared<const config::ConfigBase>(
-        std::move(cudfHiveConfigurationValues));
-
     cudf_velox::connector::hive::CudfHiveConnectorFactory cudfHiveFactory;
     auto cudfHiveConnector = cudfHiveFactory.newConnector(
         facebook::velox::exec::test::kHiveConnectorId,
-        cudfHiveProperties,
+        makeConnectorProperties(),
         ioExecutor_.get());
     connector::ConnectorRegistry::global().insert(
         cudfHiveConnector->connectorId(), cudfHiveConnector);
   }
 
   cudf_velox::registerCudf();
+  VELOX_CHECK_EQ(
+      static_cast<bool>(cudf_velox::gpuInputCache()),
+      FLAGS_gpu_input_cache,
+      "Unexpected GPU input cache registration");
   cudf_velox::registerPrestoFunctions(
       cudf_velox::CudfConfig::getInstance().functionNamePrefix);
 
@@ -158,6 +177,10 @@ CudfTpchBenchmark::makeConnectorProperties() {
       std::to_string(FLAGS_cudf_hive_serialize_io_requests));
   cfg->set(CudfHiveCfg::kAllowMismatchedCudfHiveSchemas, "true");
 
+  if (FLAGS_cudf_decoded_column_cache) {
+    cfg->set(CudfHiveCfg::kImmutableFiles, "true");
+    cfg->set(CudfHiveCfg::kExperimentalDecodedColumnCacheEnabled, "true");
+  }
   return cfg;
 }
 
@@ -182,6 +205,38 @@ CudfTpchBenchmark::listSplits(
   }
 
   return TpchBenchmark::listSplits(path, numSplitsPerFile, plan);
+}
+
+void CudfTpchBenchmark::prepareCursorParameters(CursorParameters& params) {
+  if (!queryExecutor_) {
+    return;
+  }
+  params.queryCtx = core::QueryCtx::create(
+      queryExecutor_.get(),
+      core::QueryConfig({}),
+      std::unordered_map<std::string, std::shared_ptr<config::ConfigBase>>{},
+      cache_.get());
+  cudf_velox::attachCudfMemoryPool(*params.queryCtx);
+}
+
+void CudfTpchBenchmark::runMain(std::ostream& out, RunStats& runStats) {
+  TpchBenchmark::runMain(out, runStats);
+  if (auto gpu = cudf_velox::gpuInputCache()) {
+    out << "GPU input cache " << folly::toJson(gpu->snapshot()) << std::endl;
+  }
+  if (FLAGS_cudf_decoded_column_cache) {
+    const auto stats =
+        cudf_velox::connector::hive::CudfDecodedColumnCache::instance().stats();
+    folly::dynamic packed =
+        folly::dynamic::object("restored_bytes", stats.restoredStoredBytes)(
+            "device_insert_bytes", stats.deviceInsertBytes)(
+            "device_hits", stats.deviceHits)(
+            "device_hit_bytes", stats.deviceHitBytes)(
+            "device_refill_bytes", stats.deviceRefillBytes)(
+            "h2d_bytes", stats.hostToDeviceBytes)(
+            "pinned_bytes", stats.pinnedBytes);
+    out << "Packed cache " << folly::toJson(packed) << std::endl;
+  }
 }
 
 void CudfTpchBenchmark::shutdown() {

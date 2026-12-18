@@ -236,6 +236,7 @@ class CudfHiveDataSource : public DataSource, public NvtxHelper {
   size_t completedBytes_{0};
 
   dwio::common::RuntimeStats runtimeStats_;
+  CudfSplitReader::DecodedCacheStats decodedCacheStats_;
 
   std::unique_ptr<CudfSplitReader> cudfSplitReader_;
 

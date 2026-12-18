@@ -640,7 +640,7 @@ CudfHiveDataSource::CudfHiveDataSource(
 }
 
 std::unique_ptr<CudfSplitReader> CudfHiveDataSource::createCudfSplitReader() {
-  return std::make_unique<CudfSplitReader>(
+  auto reader = std::make_unique<CudfSplitReader>(
       split_,
       tableHandle_,
       readerOutputType_,
@@ -652,6 +652,15 @@ std::unique_ptr<CudfSplitReader> CudfHiveDataSource::createCudfSplitReader() {
       ioStatistics_,
       ioStats_,
       subfieldFilterAst_);
+  if (subfieldFilterAst_ && partitionKeyNames_.empty() &&
+      outputType_->size() > 0) {
+    // A residual predicate still needs the complete read schema.
+    reader->setDecodedFilterProjection(
+        optimizedRemainingFilter_ ? readColumnNames_.size()
+                                  : outputType_->size(),
+        subfieldFilters_);
+  }
+  return reader;
 }
 
 void CudfHiveDataSource::convertSplit(std::shared_ptr<ConnectorSplit> split) {
@@ -860,7 +869,14 @@ std::optional<RowVectorPtr> CudfHiveDataSource::next(
     return nullptr;
   }
   ensureCudaContextForThread();
+  const auto before = cudfSplitReader_->decodedCacheStats();
   auto chunkOpt = cudfSplitReader_->next(size);
+  const auto& after = cudfSplitReader_->decodedCacheStats();
+  decodedCacheStats_.hits += after.hits - before.hits;
+  decodedCacheStats_.misses += after.misses - before.misses;
+  decodedCacheStats_.decodeCalls += after.decodeCalls - before.decodeCalls;
+  decodedCacheStats_.dictionaryFilters +=
+      after.dictionaryFilters - before.dictionaryFilters;
   if (!chunkOpt.has_value()) {
     cudfSplitReader_->resetSplit();
     return nullptr;
@@ -994,6 +1010,18 @@ CudfHiveDataSource::scopedMemoryResources() {
 std::unordered_map<std::string, RuntimeMetric>
 CudfHiveDataSource::getRuntimeStats() {
   auto result = runtimeStats_.toRuntimeMetricMap();
+  if (decodedCacheStats_.hits || decodedCacheStats_.misses) {
+    result.emplace(
+        "decodedColumnCacheHits", RuntimeMetric(decodedCacheStats_.hits));
+    result.emplace(
+        "decodedColumnCacheMisses", RuntimeMetric(decodedCacheStats_.misses));
+    result.emplace(
+        "decodedColumnCacheDictionaryFilters",
+        RuntimeMetric(decodedCacheStats_.dictionaryFilters));
+    result.emplace(
+        "decodedColumnCacheDecodeCalls",
+        RuntimeMetric(decodedCacheStats_.decodeCalls));
+  }
   io::addIoStatsToRuntimeStats(*ioStatistics_, "", result);
   if (const auto it = result.find(std::string(io::kStorageReadBytes));
       it != result.end()) {

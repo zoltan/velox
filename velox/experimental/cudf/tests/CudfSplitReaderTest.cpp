@@ -17,16 +17,28 @@
 #include "velox/experimental/cudf/connectors/hive/CudfHiveConfig.h"
 #include "velox/experimental/cudf/connectors/hive/CudfSplitReader.h"
 #include "velox/experimental/cudf/exec/CudfMemoryArbitration.h"
+#include "velox/experimental/cudf/exec/GpuInputCache.h"
+#include "velox/experimental/cudf/exec/GpuInputCacheRegistry.h"
+#include "velox/experimental/cudf/exec/VeloxCudfInterop.h"
+#include "velox/experimental/cudf/expression/SubfieldFiltersToAst.h"
 #include "velox/experimental/cudf/tests/utils/CudfHiveConnectorTestBase.h"
 #include "velox/experimental/cudf/vector/CudfVector.h"
 
 #include "velox/common/caching/FileHandle.h"
 #include "velox/common/config/Config.h"
 #include "velox/common/memory/MemoryArbitrator.h"
+#include "velox/type/tests/SubfieldFiltersBuilder.h"
 
 #include <cudf/ast/expressions.hpp>
+#include <cudf/io/parquet.hpp>
 #include <cudf/types.hpp>
+#include <cudf/utilities/error.hpp>
 
+#include <rmm/cuda_stream.hpp>
+
+#include <folly/ScopeGuard.h>
+
+#include <filesystem>
 #include <limits>
 #include <memory>
 #include <string>
@@ -361,6 +373,419 @@ TEST_F(CudfSplitReaderTest, timestampTypeFollowsSession) {
           {{CudfHiveConfig::kTimestampType, seconds}},
           {{CudfHiveConfig::kTimestampTypeSession, microseconds}}),
       cudf::type_id::TIMESTAMP_MICROSECONDS);
+}
+
+TEST_F(CudfSplitReaderTest, packedPayloadResidencyAndRefill) {
+  using Cache = CudfDecodedColumnCache;
+  auto& cache = Cache::instance();
+  cache.clearForTesting();
+  auto previous = gpuInputCache();
+  auto gpu = GpuInputCache::create(
+      createCudfCustomMemoryResource(32L << 20, true),
+      createMemoryResource("cuda", 0));
+  setGpuInputCache(gpu);
+  SCOPE_EXIT {
+    setGpuInputCache(previous);
+    cache.clearForTesting();
+  };
+  auto mr = cudf::get_current_device_resource_ref();
+  rmm::cuda_stream producer;
+  rmm::cuda_stream consumer;
+  Cache::ColumnKey key{
+      {"hive", "/packed", 123, 1},
+      0,
+      "c0",
+      "BIGINT",
+      cudf::type_id::TIMESTAMP_MICROSECONDS,
+      false,
+      false,
+      false,
+      false};
+  auto insert = [&](int64_t base) {
+    auto rows = makeRowVector(
+        {"c0"},
+        {makeFlatVector<int64_t>(256, [=](auto i) { return i + base; })});
+    auto table = with_arrow::toCudfTable(rows, rows->pool(), producer, mr);
+    ASSERT_TRUE(cache.insertColumnRangeIfAbsent(
+        key, 0, 256, table->view().column(0), producer, mr));
+  };
+  const auto prepare = [&] {
+    return cache.prepareRead({{key, {{16, 64}}, false}}, producer, mr);
+  };
+  const auto consume = [&](std::shared_ptr<Cache::PendingRead> read,
+                           int64_t base) {
+    ASSERT_TRUE(read);
+    auto columns =
+        cache.materializeColumnRanges(std::move(read), consumer, mr, mr);
+    ASSERT_EQ(columns.size(), 1);
+    ASSERT_EQ(columns[0]->size(), 48);
+    std::vector<int64_t> actual(48);
+    CUDF_CUDA_TRY(cudaMemcpyAsync(
+        actual.data(),
+        columns[0]->view().data<int64_t>(),
+        actual.size() * sizeof(int64_t),
+        cudaMemcpyDeviceToHost,
+        consumer.value()));
+    consumer.synchronize();
+    for (size_t i = 0; i < actual.size(); ++i) {
+      EXPECT_EQ(actual[i], base + 16 + i);
+    }
+  };
+
+  insert(100);
+  const auto bytes = cache.stats().pinnedBytes;
+  ASSERT_GT(bytes, 0);
+  EXPECT_EQ(bytes, cache.stats().deviceInsertBytes);
+  consume(prepare(), 100);
+  EXPECT_EQ(cache.stats().deviceHits, 1);
+  EXPECT_EQ(cache.stats().hostToDeviceBytes, 0);
+
+  // A queued scan must not prevent eviction. Refill once, then read directly.
+  auto queued = prepare();
+  EXPECT_EQ(gpu->evict(0), bytes);
+  consume(std::move(queued), 100);
+  EXPECT_EQ(cache.stats().deviceRefillBytes, bytes);
+  consume(prepare(), 100);
+  EXPECT_EQ(cache.stats().deviceHits, 2);
+  EXPECT_EQ(cache.stats().hostToDeviceBytes, bytes);
+
+  // A fresh generation must never see a stale GPU entry with the same key.
+  cache.clearForTesting();
+  insert(200);
+  consume(prepare(), 200);
+  EXPECT_EQ(cache.stats().deviceHits, 1);
+  EXPECT_EQ(cache.stats().hostToDeviceBytes, 0);
+
+  // When everything in the device cache is pinned, use a query temporary.
+  gpu.reset();
+  gpu = GpuInputCache::create(
+      createCudfCustomMemoryResource(16L << 20, true),
+      createMemoryResource("cuda", 0));
+  setGpuInputCache(gpu);
+  auto pinned =
+      gpu->getOrFill("busy", 16L << 20, producer.value(), [](void*) {});
+  ASSERT_TRUE(pinned);
+  consume(prepare(), 200);
+  EXPECT_EQ(cache.stats().deviceRefillBytes, 0);
+  EXPECT_EQ(cache.stats().hostToDeviceBytes, cache.stats().pinnedBytes);
+}
+
+class DecodedColumnReaderTest : public CudfSplitReaderTest {
+ protected:
+  static constexpr cudf::size_type kRowsPerRowGroup = 4;
+  struct ReadResult {
+    uint64_t hits;
+    uint64_t misses;
+    uint64_t decodeCalls;
+    size_t chunks;
+    size_t rows;
+  };
+
+  void SetUp() override {
+    CudfSplitReaderTest::SetUp();
+    CudfDecodedColumnCache::instance().clearForTesting();
+    properties_ = std::make_shared<config::ConfigBase>(
+        std::unordered_map<std::string, std::string>{
+            {CudfHiveConfig::kExperimentalDecodedColumnCacheEnabled, "true"},
+            {CudfHiveConfig::kImmutableFiles, "true"},
+        });
+    connectorQueryCtx_ =
+        ::facebook::velox::connector::ConnectorQueryCtx::Builder()
+            .operatorPool(pool_.get())
+            .connectorPool(pool_.get())
+            .sessionProperties(properties_.get())
+            .queryId("query.CudfSplitReaderTest")
+            .taskId("task.CudfSplitReaderTest")
+            .planNodeId("plan.CudfSplitReaderTest")
+            .build();
+  }
+
+  void TearDown() override {
+    connectorQueryCtx_.reset();
+    CudfDecodedColumnCache::instance().clearForTesting();
+    CudfSplitReaderTest::TearDown();
+  }
+
+  std::shared_ptr<common::testutil::TempFilePath> writeRowGroups(
+      const RowVectorPtr& input) {
+    auto dataFile = common::testutil::TempFilePath::create();
+
+    auto stream = cudf::get_default_stream();
+    auto cudfTable = with_arrow::toCudfTable(
+        input, input->pool(), stream, cudf::get_current_device_resource_ref());
+    cudf::io::table_input_metadata metadata(cudfTable->view());
+    for (size_t i = 0; i < input->rowType()->size(); ++i) {
+      metadata.column_metadata[i].set_name(input->rowType()->nameOf(i));
+    }
+    auto writerOptions =
+        cudf::io::parquet_writer_options::builder(
+            cudf::io::sink_info{dataFile->getPath()}, cudfTable->view())
+            .metadata(std::move(metadata))
+            .row_group_size_rows(kRowsPerRowGroup)
+            .max_page_size_rows(kRowsPerRowGroup)
+            .max_page_fragment_size(kRowsPerRowGroup)
+            .build();
+    cudf::io::write_parquet(writerOptions, stream);
+    stream.sync();
+
+    return dataFile;
+  }
+
+  std::shared_ptr<config::ConfigBase> properties_;
+  std::unique_ptr<::facebook::velox::connector::ConnectorQueryCtx>
+      connectorQueryCtx_;
+  FileHandleFactory files_{
+      std::make_unique<FileHandleCache>(1000),
+      std::make_unique<FileHandleGenerator>()};
+};
+
+TEST_F(DecodedColumnReaderTest, batchesDecodedColumnsAcrossFileRowGroups) {
+  constexpr cudf::size_type kNumRowGroups = 3;
+  auto input = makeRowVector(
+      {"c0", "c1", "c2"},
+      {makeFlatVector<int64_t>(12, folly::identity),
+       makeFlatVector<int64_t>(12, [](auto row) { return 100 + row; }),
+       makeFlatVector<int64_t>(12, [](auto row) { return 200 + row; })});
+  auto dataFile = writeRowGroups(input);
+
+  auto sources =
+      cudf::io::make_datasources(cudf::io::source_info{dataFile->getPath()});
+  auto fileMetadata = cudf::io::read_parquet_footers(sources);
+  ASSERT_EQ(fileMetadata.size(), 1);
+  ASSERT_EQ(fileMetadata.front().row_groups.size(), kNumRowGroups);
+  auto rowGroupOffset = [](const cudf::io::parquet::RowGroup& rowGroup) {
+    if (rowGroup.file_offset.has_value()) {
+      return static_cast<uint64_t>(rowGroup.file_offset.value());
+    }
+    if (rowGroup.columns.front().file_offset != 0) {
+      return static_cast<uint64_t>(rowGroup.columns.front().file_offset);
+    }
+    const auto& columnMetadata = rowGroup.columns.front().meta_data;
+    return static_cast<uint64_t>(
+        columnMetadata.dictionary_page_offset != 0
+            ? std::min(
+                  columnMetadata.dictionary_page_offset,
+                  columnMetadata.data_page_offset)
+            : columnMetadata.data_page_offset);
+  };
+  const auto middleRowGroupOffset =
+      rowGroupOffset(fileMetadata.front().row_groups[1]);
+  sources.clear();
+  fileMetadata.clear();
+
+  auto read = [&](std::vector<std::string> names,
+                  RowTypePtr outputType,
+                  uint64_t start,
+                  uint64_t length) {
+    auto split =
+        CudfHiveConnectorSplitBuilder(dataFile->getPath())
+            .connectorId(
+                ::facebook::velox::cudf_velox::exec::test::kCudfHiveConnectorId)
+            .start(start)
+            .length(length)
+            .build();
+    CudfSplitReader reader(
+        std::move(split),
+        makeTableHandle("parquet_table", input->rowType()),
+        outputType,
+        names,
+        &files_,
+        ioExecutor_.get(),
+        connectorQueryCtx_.get(),
+        std::make_shared<CudfHiveConfig>(properties_),
+        std::make_shared<io::IoStatistics>(),
+        std::make_shared<IoStats>(),
+        nullptr);
+    dwio::common::RuntimeStats runtimeStats;
+    reader.prepareSplit(runtimeStats);
+    reader.startColumnChunkFetch();
+    size_t chunks = 0;
+    size_t rows = 0;
+    while (auto chunk = reader.next(0)) {
+      ++chunks;
+      rows += chunk->numRows;
+      // Check the projection and row offset, including partial hits.
+      const auto base = start == 0 ? 0 : kRowsPerRowGroup;
+      for (size_t i = 0; i < names.size(); ++i) {
+        std::vector<int64_t> values(chunk->numRows);
+        CUDF_CUDA_TRY(cudaMemcpyAsync(
+            values.data(),
+            chunk->table->view().column(i).data<int64_t>(),
+            values.size() * sizeof(int64_t),
+            cudaMemcpyDeviceToHost,
+            reader.stream().get()));
+        reader.stream().sync();
+        for (size_t row = 0; row < values.size(); ++row) {
+          EXPECT_EQ(values[row], 100 * (names[i].back() - '0') + base + row);
+        }
+      }
+    }
+    return ReadResult{
+        reader.decodedCacheStats().hits,
+        reader.decodedCacheStats().misses,
+        reader.decodedCacheStats().decodeCalls,
+        chunks,
+        rows};
+  };
+
+  // Warm c0 and c1 together across all three row groups. The cold read must
+  // issue one multi-column, multi-row-group cuDF decode.
+  auto first = read(
+      {"c0", "c1"},
+      ROW({"c0", "c1"}, {BIGINT(), BIGINT()}),
+      0,
+      std::numeric_limits<uint64_t>::max());
+  EXPECT_EQ(first.hits, 0);
+  EXPECT_EQ(first.misses, 2);
+  EXPECT_EQ(first.decodeCalls, 1);
+  EXPECT_EQ(first.chunks, 1);
+  EXPECT_EQ(first.rows, kRowsPerRowGroup * kNumRowGroups);
+
+  // Select only the middle row group and overlap on c1. c1 hits while c2 is
+  // decoded and cached, demonstrating independent column and row-group reuse.
+  auto second = read(
+      {"c1", "c2"},
+      ROW({"c1", "c2"}, {BIGINT(), BIGINT()}),
+      middleRowGroupOffset,
+      1);
+  EXPECT_EQ(second.hits, 1);
+  EXPECT_EQ(second.misses, 1);
+  EXPECT_EQ(second.decodeCalls, 1);
+  EXPECT_EQ(second.chunks, 1);
+  EXPECT_EQ(second.rows, kRowsPerRowGroup);
+
+  // A full hit must not open the file for its footer or column data.
+  ASSERT_TRUE(std::filesystem::remove(dataFile->getPath()));
+  auto third = read(
+      {"c0", "c1"},
+      ROW({"c0", "c1"}, {BIGINT(), BIGINT()}),
+      0,
+      std::numeric_limits<uint64_t>::max());
+  EXPECT_EQ(third.hits, 2);
+  EXPECT_EQ(third.misses, 0);
+  EXPECT_EQ(third.decodeCalls, 0);
+  EXPECT_EQ(third.chunks, 1);
+  EXPECT_EQ(third.rows, kRowsPerRowGroup * kNumRowGroups);
+
+  // A cached byte-range hit retains the hybrid-reader selection path.
+  auto fourth = read(
+      {"c1", "c2"},
+      ROW({"c1", "c2"}, {BIGINT(), BIGINT()}),
+      middleRowGroupOffset,
+      1);
+  EXPECT_EQ(fourth.hits, 2);
+  EXPECT_EQ(fourth.misses, 0);
+  EXPECT_EQ(fourth.decodeCalls, 0);
+  EXPECT_EQ(fourth.chunks, 1);
+  EXPECT_EQ(fourth.rows, kRowsPerRowGroup);
+}
+
+TEST_F(DecodedColumnReaderTest, cachesStatsPrunedNonContiguousRowGroups) {
+  auto input = makeRowVector(
+      {"c0", "c1"},
+      {makeFlatVector<int64_t>(
+           12,
+           [](auto row) {
+             if (row < 4) {
+               return static_cast<int64_t>(row);
+             }
+             if (row < 8) {
+               return static_cast<int64_t>(100 + row);
+             }
+             return static_cast<int64_t>(row - 4);
+           }),
+       makeFlatVector<int64_t>(
+           12, [](auto row) { return static_cast<int64_t>(1'000 + row); })});
+  const auto fileRowType = input->rowType();
+  auto dataFile = writeRowGroups(input);
+
+  auto subfieldFilters =
+      common::test::SubfieldFiltersBuilder()
+          .add("c0", std::make_unique<common::BigintRange>(1, 6, false))
+          .build();
+  cudf::ast::tree filterTree;
+  std::vector<std::unique_ptr<cudf::scalar>> filterScalars;
+  const auto& filterExpr = createAstFromSubfieldFilters(
+      subfieldFilters, filterTree, filterScalars, fileRowType);
+
+  auto read = [&](const cudf::ast::expression* filter, bool late = false) {
+    auto split =
+        CudfHiveConnectorSplitBuilder(dataFile->getPath())
+            .connectorId(
+                ::facebook::velox::cudf_velox::exec::test::kCudfHiveConnectorId)
+            .build();
+    CudfSplitReader reader(
+        std::move(split),
+        makeTableHandle("parquet_table", fileRowType),
+        fileRowType,
+        {"c0", "c1"},
+        &files_,
+        ioExecutor_.get(),
+        connectorQueryCtx_.get(),
+        std::make_shared<CudfHiveConfig>(properties_),
+        std::make_shared<io::IoStatistics>(),
+        std::make_shared<IoStats>(),
+        late ? nullptr : filter);
+    if (late) {
+      EXPECT_FALSE(reader.fileMetaDatas().empty());
+      reader.setPushdownFilter(filter);
+    }
+    dwio::common::RuntimeStats runtimeStats;
+    reader.prepareSplit(runtimeStats);
+    reader.startColumnChunkFetch();
+    size_t chunks = 0;
+    size_t rows = 0;
+    while (auto chunk = reader.next(0)) {
+      ++chunks;
+      rows += chunk->numRows;
+      reader.stream().sync();
+    }
+    return ReadResult{
+        reader.decodedCacheStats().hits,
+        reader.decodedCacheStats().misses,
+        reader.decodedCacheStats().decodeCalls,
+        chunks,
+        rows};
+  };
+
+  // Footer statistics prune the middle row group. The two surviving,
+  // non-contiguous groups are decoded together and stored as two source-row
+  // runs.
+  auto cold = read(&filterExpr);
+  EXPECT_EQ(cold.hits, 0);
+  EXPECT_EQ(cold.misses, 2);
+  EXPECT_EQ(cold.decodeCalls, 1);
+  EXPECT_EQ(cold.chunks, 1);
+  EXPECT_EQ(cold.rows, 6);
+
+  // A physical predicate supplied after a cached footer lookup has no
+  // logical equivalent to run against packed columns.
+  auto late = read(&filterExpr, true);
+  EXPECT_EQ(late.hits, 0);
+  EXPECT_EQ(late.misses, 0);
+  EXPECT_EQ(late.rows, 6);
+
+  ASSERT_TRUE(std::filesystem::remove(dataFile->getPath()));
+  auto hot = read(&filterExpr);
+  EXPECT_EQ(hot.hits, 2);
+  EXPECT_EQ(hot.misses, 0);
+  EXPECT_EQ(hot.decodeCalls, 0);
+  EXPECT_EQ(hot.chunks, 1);
+  EXPECT_EQ(hot.rows, 6);
+
+  // A different predicate must see rows removed by the first predicate.
+  auto widerFilters =
+      common::test::SubfieldFiltersBuilder()
+          .add("c0", std::make_unique<common::BigintRange>(0, 9, false))
+          .build();
+  cudf::ast::tree widerTree;
+  std::vector<std::unique_ptr<cudf::scalar>> widerScalars;
+  const auto& wider = createAstFromSubfieldFilters(
+      widerFilters, widerTree, widerScalars, fileRowType);
+  auto again = read(&wider);
+  EXPECT_EQ(again.hits, 2);
+  EXPECT_EQ(again.decodeCalls, 0);
+  EXPECT_EQ(again.rows, 8);
 }
 
 } // namespace

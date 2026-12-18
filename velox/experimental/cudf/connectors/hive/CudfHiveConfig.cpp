@@ -154,6 +154,17 @@ bool CudfHiveConfig::serializeIoRequestsSession(
       config_->get<bool>(kSerializeIoRequests, false));
 }
 
+bool CudfHiveConfig::experimentalDecodedColumnCacheEnabled() const {
+  return config_->get<bool>(kExperimentalDecodedColumnCacheEnabled, false);
+}
+
+bool CudfHiveConfig::experimentalDecodedColumnCacheEnabledSession(
+    const config::ConfigBase* session) const {
+  return session->get<bool>(
+      kExperimentalDecodedColumnCacheEnabledSession,
+      experimentalDecodedColumnCacheEnabled());
+}
+
 bool CudfHiveConfig::immutableFiles() const {
   return config_->get<bool>(kImmutableFiles, false);
 }
